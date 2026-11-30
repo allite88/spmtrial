@@ -157,3 +157,14 @@ body:has(#ctbar){padding-bottom:64px}
 .ct-wa:disabled{opacity:.6}.ct-note{font-size:14px}
 @media (prefers-color-scheme:dark){button.c-print{background:#1e293b;color:#e2e8f0;border-color:#94a3b8}button.c-print.on{background:#052e16;color:#86efac;border-color:#22c55e}
 .ct-info,.ct-item{background:#0f172a;border-color:#334155}.ct-sum{border-color:#e2e8f0}.ct-sum td{border-color:#334155}.ct-f{border-color:#1e293b}.ct-fm{color:#94a3b8}}
+
+/* subject page: topics + paper comparison */
+.topics .tcols{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:4px 24px}
+.topics h3{margin:8px 0 4px;font-size:1rem}
+.topics ol{margin:0;padding-left:1.6em}
+.topics li{margin:2px 0}
+.compare .tblw{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.compare table.cmp{border-collapse:collapse;width:100%;font-size:.92rem;min-width:420px}
+.compare .cmp th,.compare .cmp td{padding:6px 10px;border-bottom:1px solid rgba(127,127,127,.25);text-align:left}
+.compare .cmp td:nth-child(n+2),.compare .cmp th:nth-child(n+2){text-align:center}
+.compare .cmp thead th{font-weight:600}

@@ -319,7 +319,7 @@ def faq_ld(faqs):
     return {"@context": "https://schema.org", "@type": "FAQPage",
             "mainEntity": [{"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": re.sub("<[^>]+>", "", a)}} for q, a in faqs]}
 
-def page(path, title, desc, body, crumbs=None, lds=(), keywords=""):
+def page(path, title, desc, body, crumbs=None, lds=(), keywords="", noindex=False):
     canon = SITE_URL + path
     crumbs_html = ""
     if crumbs:
@@ -336,7 +336,7 @@ def page(path, title, desc, body, crumbs=None, lds=(), keywords=""):
 <meta name="description" content="{E(desc)}">
 {'<meta name="keywords" content="%s">' % E(keywords) if keywords else ''}
 <link rel="canonical" href="{E(canon)}">
-<meta name="robots" content="index,follow,max-image-preview:large">
+<meta name="robots" content="{"noindex,follow" if noindex else "index,follow,max-image-preview:large"}">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="{E(SITE_NAME)}">
 <meta property="og:title" content="{E(title)}">
@@ -397,7 +397,7 @@ def page(path, title, desc, body, crumbs=None, lds=(), keywords=""):
     fp = os.path.join(OUT, path.strip("/"), "index.html") if path.endswith("/") else os.path.join(OUT, path.strip("/"))
     os.makedirs(os.path.dirname(fp), exist_ok=True)
     open(fp, "w", encoding="utf-8").write(doc)
-    SITEMAP.append(path)
+    if not noindex: SITEMAP.append(path)
     _ad_count[0] = 0   # next page starts fresh
 
 SITEMAP = []
@@ -638,6 +638,82 @@ def trial_stats(slug):
             if m and l["k"] == "paper": papers["Kertas " + m.group(1)] += 1
     return {"y": y, "yrs": yrs, "sets_y": len(ry), "sets_all": len(rows), "states_y": st, "ans_y": with_ans, "papers": papers}
 
+try:
+    PC = json.load(open(os.path.join(ROOT, "data", "pagecount.json"), encoding="utf-8"))
+except Exception:
+    PC = {}
+_did = re.compile(r"drive\.google\.com/(?:file/d/|open\?id=|uc\?(?:.*&)?id=)([\w-]{20,})")
+
+def _pages(u):
+    m = _did.search(u or "")
+    return PC.get(m.group(1), {}).get("p") if m else None
+
+_BAB = re.compile(r"^(?:Bab|Chapter|Tema)\s*(\d{1,2})\s*[:.\-–]?\s*(.*)$", re.I)
+_FORM = re.compile(r"Tingkatan\s*([45])|\bT([45])\b|Form\s*([45])", re.I)
+
+def topic_list(slug, name):
+    """Chapters (Bab) of Tingkatan 4 and 5, taken from the notes / textbook rows of this subject."""
+    seen = {}
+    for t in ("nota", "bukuteks", "latihan"):
+        for b in store[slug].get(t, []):
+            for r in b["rows"]:
+                for txt in [r["label"]] + [l["t"] for l in r["links"][:1]]:
+                    m = _BAB.match((txt or "").strip())
+                    if not m or not m.group(2) or len(m.group(2)) > 70: continue
+                    ctx = " ".join([r["label"], r["ctx"], r["h3"], r["h2"], b["title"]] + [l["t"] for l in r["links"][:3]])
+                    f = _FORM.search(ctx)
+                    form = next((g for g in (f.groups() if f else ()) if g), None)
+                    if not form: continue
+                    title = re.sub(r"\s*[\(\[].*$", "", m.group(2)).strip(" -–:")
+                    if len(title) < 3 or re.search(r"soalan|jawapan|skema|nota|modul", title, re.I): continue
+                    seen.setdefault((form, int(m.group(1))), title)
+    if len(seen) < 4: return ""
+    cols = []
+    for form in ("4", "5"):
+        ch = sorted((n, tt) for (f_, n), tt in seen.items() if f_ == form)
+        if ch:
+            cols.append(f'<div><h3>Tingkatan {form}</h3><ol>' + "".join(f'<li value="{n}">{E(tt)}</li>' for n, tt in ch) + "</ol></div>")
+    return (f'<section class="sec topics" id="topik"><h2>Topik SPM {E(name)}: Tingkatan 4 &amp; 5</h2>'
+            f'<p>Soalan SPM {E(name)} diambil daripada sukatan KSSM Tingkatan 4 dan 5. Senarai bab di bawah disusun daripada nota dan buku teks '
+            f'dalam halaman ini — gunakannya sebagai senarai semak ulang kaji, dan cari bab yang sama dalam kertas percubaan.</p>'
+            f'<div class="tcols">{"".join(cols)}</div></section>')
+
+def paper_compare(slug, name):
+    """Latest-year trial papers side by side: number of pages of each paper (from data/pagecount.json) and answer cover."""
+    t = trial_stats(slug)
+    if not t: return ""
+    y = t["y"]
+    rows = [r for b in store[slug].get("percubaan", []) for r in b["rows"] if r["year"] == y]
+    out = []
+    for r in rows:
+        k = {"1": None, "2": None}; ans = False; tot = 0
+        for l in r["links"]:
+            pg = _pages(l["u"])
+            if l["k"] == "ans": ans = True
+            m = re.match(r"^(?:Kertas|Paper)\s*([12])\b", l["t"], re.I)
+            if m and l["k"] == "paper" and pg: k[m.group(1)] = (k[m.group(1)] or 0) + pg
+            if pg: tot += pg
+        if not (k["1"] or k["2"]): continue
+        lab = (r["label"] or r["state"] or "").strip()
+        lab = re.sub(r"^\d{4}\s*", "", lab)
+        lab = re.sub(r"^" + re.escape(name) + r"\s*", "", lab, flags=re.I) or lab
+        out.append((lab or "—", k["1"], k["2"], ans, tot))
+    if len(out) < 3: return ""
+    out.sort(key=lambda x: x[0])
+    k2 = [x[2] for x in out if x[2]]
+    longest = max(out, key=lambda x: (x[2] or 0) + (x[1] or 0))
+    note = []
+    if k2:
+        note.append(f"Purata Kertas 2 ialah <b>{round(sum(k2) / len(k2))} halaman</b> (antara {min(k2)} hingga {max(k2)} halaman).")
+    note.append(f"Set paling panjang ialah <b>{E(longest[0])}</b> ({(longest[1] or 0) + (longest[2] or 0)} halaman soalan).")
+    na = sum(1 for x in out if x[3])
+    note.append(f"{na} daripada {len(out)} set ini ada skema jawapan.")
+    tr = "".join(f"<tr><td>{E(a)}</td><td>{b or '–'}</td><td>{c or '–'}</td><td>{'✓' if d else '–'}</td></tr>" for a, b, c, d, _ in out)
+    return (f'<section class="sec compare" id="banding"><h2>Perbandingan kertas percubaan SPM {y} {E(name)}</h2>'
+            f'<p>Bilangan halaman setiap kertas membantu anda memilih set untuk latihan dengan masa sebenar. {" ".join(note)}</p>'
+            f'<div class="tblw"><table class="cmp"><thead><tr><th>Negeri / sekolah</th><th>Kertas 1 (ms)</th><th>Kertas 2 (ms)</th><th>Jawapan</th></tr></thead>'
+            f'<tbody>{tr}</tbody></table></div><p class="muted">Halaman dikira terus daripada fail PDF. "–" bermaksud kertas itu tiada dalam set atau tidak dapat dikira.</p></section>')
+
 def summary_box(slug, name, en):
     t = trial_stats(slug)
     if not t: return ""
@@ -743,6 +819,8 @@ for s in subjects_live:
         if ti_ < len(types_present) - 1: body.append(ad("incontent"))
     body.append(ad("bottom"))
     if store[slug].get("percubaan"): body.append(study_guide(slug, name))
+    body.append(paper_compare(slug, name))
+    body.append(topic_list(slug, name))
     body.append('<section class="sec faq"><h2>Soalan Lazim</h2>' + "".join(
         f'<details><summary>{E(q)}</summary><p>{E(a)}</p></details>' for q, a in faqs) + "</section>")
     related = [x for x in subjects_live if x[3] == cat and x[0] != slug][:8]
@@ -862,7 +940,8 @@ for y in trial_years:
         page(spath, f"Soalan Percubaan SPM {y} {st} + Skema Jawapan (Trial SPM {st} {y})", sdesc, "\n".join(sb),
              crumbs=[("Utama", "/"), (f"Trial SPM {y}", path), (st, spath)],
              lds=[{"@context": "https://schema.org", "@type": "CollectionPage", "name": sh1, "description": sdesc, "url": SITE_URL + spath, "inLanguage": "ms-MY", "dateModified": TODAY}, faq_ld(sfaq)],
-             keywords=f"soalan percubaan spm {y} {st.lower()}, trial spm {st.lower()} {y}, skema jawapan percubaan spm {y} {st.lower()}")
+             keywords=f"soalan percubaan spm {y} {st.lower()}, trial spm {st.lower()} {y}, skema jawapan percubaan spm {y} {st.lower()}",
+             noindex=y not in trial_years[:2])   # older state pages repeat the year/subject pages: kept for visitors, not for Google
 
 # ---- soalan sebenar page
 path = "/soalan-sebenar-spm/"
@@ -894,7 +973,7 @@ page("/cari/", f"Cari Bahan SPM — Soalan Percubaan, Nota, Buku Teks | {SITE_NA
      '<h1>Cari bahan SPM</h1><div class="bigsearch"><input id="q" type="search" autofocus placeholder="cth: kimia %d johor jawapan"' % trial_years[0] + ' aria-label="Kata carian">'
      '<select id="qt" aria-label="Jenis"><option value="">Semua jenis</option>' + "".join(f'<option value="{k}">{E(v[0])}</option>' for k, v in TYPES.items()) + '</select></div>' +
      ad("top") + '<p class="muted" id="qinfo">Taip sekurang-kurangnya 2 huruf. Gunakan beberapa kata untuk carian lebih tepat.</p><div id="results" class="rows"></div>',
-     crumbs=[("Utama", "/"), ("Cari", "/cari/")])
+     crumbs=[("Utama", "/"), ("Cari", "/cari/")], noindex=True)   # search results page: nothing for Google to index
 
 # ---- next year's trial page, before any of its papers exist (e.g. /soalan-percubaan-spm-2027/ while the latest is 2026).
 # It sits on the same URL the real year page will use, so it starts ranking months early; once a paper for that year
@@ -1069,11 +1148,6 @@ _ah = _ah.replace('src="admin.js"', 'src="admin.js?v=%s"' % _av).replace('src="a
 _ah = _ah.replace("__SITE_NAME__", E(SITE_NAME)).replace("__CFG__", json.dumps({"repo": CFG.get("github_repo", "")}))
 open(os.path.join(OUT, "admin", "index.html"), "w", encoding="utf-8").write(_ah)
 # ---- print service: page counts (data/pagecount.json, made by scripts/pagecount.py) → /cetak.json  {rowId: [name, subject, [[label, pages, driveId], ...]]}
-try:
-    PC = json.load(open(os.path.join(ROOT, "data", "pagecount.json"), encoding="utf-8"))
-except Exception:
-    PC = {}
-_did = re.compile(r"drive\.google\.com/(?:file/d/|open\?id=|uc\?(?:.*&)?id=)([\w-]{20,})")
 CETAK = {}
 for a in adm_rows:
     if a["t"] != "percubaan": continue
