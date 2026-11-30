@@ -1,7 +1,7 @@
 {
  "_note": "Exam format blocks for subject pages. Shown only when \"ok\": true (checked by the site owner). Facts read from the 2026 trial paper covers.",
  "addmath": {
-  "ok": false,
+  "ok": true,
   "papers": [
    {"k": "Kertas 1 (3472/1)", "masa": "2 jam", "markah": 80, "bah": [
      ["Bahagian A", "64 markah", "12 soalan, jawab semua."],
@@ -19,7 +19,7 @@
   ]
  },
  "sejarah": {
-  "ok": false,
+  "ok": true,
   "papers": [
    {"k": "Kertas 1 (1249/1)", "masa": "1 jam", "markah": 40, "bah": [
      ["Soalan objektif", "40 markah", "40 soalan aneka pilihan, jawab semua."]]},
@@ -34,7 +34,7 @@
   ]
  },
  "bm": {
-  "ok": false,
+  "ok": true,
   "papers": [
    {"k": "Kertas 1 (1103/1) – Penulisan", "masa": "2 jam", "markah": 100, "bah": [
      ["Bahagian A", "30 markah", "Wajib. Huraikan pendapat berdasarkan grafik/bahan rangsangan, 150–200 patah perkataan."],
