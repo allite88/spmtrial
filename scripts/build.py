@@ -678,6 +678,51 @@ def topic_list(slug, name):
             f'dalam halaman ini — gunakannya sebagai senarai semak ulang kaji, dan cari bab yang sama dalam kertas percubaan.</p>'
             f'<div class="tcols">{"".join(cols)}</div></section>')
 
+try:
+    TOPICS = json.load(open(os.path.join(ROOT, "data", "topics.json"), encoding="utf-8"))   # made by scripts/topics.py
+except Exception:
+    TOPICS = {}
+
+try:
+    FMT = json.load(open(os.path.join(ROOT, "data", "exam-format.json"), encoding="utf-8"))
+except Exception:
+    FMT = {}
+
+def exam_format(slug, name):
+    """Paper format + tips, read from real trial paper covers; shown only once checked ("ok": true in data/exam-format.json)."""
+    f = FMT.get(slug)
+    if not isinstance(f, dict) or not f.get("ok"): return ""
+    cards = "".join(
+        f'<div class="fmt-p"><h3>{E(p["k"])}</h3><p class="muted">{E(p["masa"])} · {p["markah"]} markah</p><ul>'
+        + "".join(f'<li><b>{E(b[0])}</b> ({E(b[1])}) — {E(b[2])}</li>' for b in p["bah"]) + "</ul></div>" for p in f["papers"])
+    tips = "".join(f"<li>{E(t)}</li>" for t in f.get("tips", []))
+    return (f'<section class="sec fmt" id="format"><h2>Format peperiksaan SPM {E(name)}</h2>'
+            f'<p>Format di bawah disemak daripada kertas percubaan SPM terkini yang mengikut format KSSM.</p>'
+            f'<div class="fmt-g">{cards}</div>' + (f'<h3>Tip menjawab</h3><ul>{tips}</ul>' if tips else "") + '</section>')
+
+def topic_freq(slug, name):
+    """Share of trial question pages per KSSM chapter (scripts/topics.py: each question page goes to the chapter it mentions most)."""
+    t = TOPICS.get(slug)
+    if not t or t.get("read", 0) < 5 or len(t["ch"][0]) < 6: return ""
+    n = t["read"]
+    tot = sum(c[5] for c in t["ch"]) or 1
+    ch = sorted(t["ch"], key=lambda c: (-c[5], -c[4]))
+    mx = max(c[5] for c in ch) or 1
+    pct = lambda c: round(100 * c[5] / tot)
+    li = "".join(
+        f'<li><span class="tf-n">T{c[0]} Bab {c[1]}</span><span class="tf-t">{E(c[2])}</span>'
+        f'<span class="tf-bar"><i style="width:{round(100 * c[5] / mx)}%"></i></span><span class="tf-v">{pct(c)}%</span></li>' for c in ch)
+    top = ch[:5]
+    lead = (f"Kami membaca <b>{n}</b> set kertas soalan percubaan SPM {t['y']} {E(name)} (Kertas 1 dan 2, tanpa skema) daripada pelbagai negeri, "
+            f"lalu mengira bab yang disoal pada setiap halaman soalan. Lima bab dengan bahagian soalan terbesar: <b>"
+            + ", ".join(f"{E(c[2])} ({pct(c)}%)" for c in top) + "</b>. ")
+    lead += "Semua bab tetap perlu diulang kaji — peratus ini hanya menunjukkan di mana tumpuan kertas percubaan tahun ini. "
+    return (f'<section class="sec tfreq" id="topik-kerap"><h2>Topik paling kerap dalam Trial SPM {t["y"]} {E(name)}</h2>'
+            f'<p>{lead}</p><ol class="tf">{li}</ol>'
+            f'<p class="muted">Kaedah: teks setiap kertas dibaca (kertas imbasan dibaca dengan OCR); setiap halaman soalan diberikan kepada bab KSSM '
+            f'yang kata kuncinya paling banyak muncul di halaman itu, dan peratus ialah bahagian halaman soalan bagi bab tersebut. '
+            f'Halaman muka depan, rumus dan jadual tidak dikira. Ini anggaran kekerapan dalam kertas percubaan, bukan ramalan soalan SPM.</p></section>')
+
 def paper_compare(slug, name):
     """Latest-year trial papers side by side: number of pages of each paper (from data/pagecount.json) and answer cover."""
     t = trial_stats(slug)
@@ -819,6 +864,8 @@ for s in subjects_live:
         if ti_ < len(types_present) - 1: body.append(ad("incontent"))
     body.append(ad("bottom"))
     if store[slug].get("percubaan"): body.append(study_guide(slug, name))
+    body.append(exam_format(slug, name))
+    body.append(topic_freq(slug, name))
     body.append(paper_compare(slug, name))
     body.append(topic_list(slug, name))
     body.append('<section class="sec faq"><h2>Soalan Lazim</h2>' + "".join(

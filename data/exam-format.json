@@ -1,0 +1,54 @@
+{
+ "_note": "Exam format blocks for subject pages. Shown only when \"ok\": true (checked by the site owner). Facts read from the 2026 trial paper covers.",
+ "addmath": {
+  "ok": false,
+  "papers": [
+   {"k": "Kertas 1 (3472/1)", "masa": "2 jam", "markah": 80, "bah": [
+     ["Bahagian A", "64 markah", "12 soalan, jawab semua."],
+     ["Bahagian B", "16 markah", "3 soalan, jawab 2."]]},
+   {"k": "Kertas 2 (3472/2)", "masa": "2 jam 30 minit", "markah": 100, "bah": [
+     ["Bahagian A", "50 markah", "7 soalan, jawab semua."],
+     ["Bahagian B", "30 markah", "4 soalan, jawab 3."],
+     ["Bahagian C", "20 markah", "4 soalan, jawab 2."]]}
+  ],
+  "tips": [
+   "Senarai rumus dan jadual taburan normal disediakan — kenal pasti rumus yang TIADA dalam senarai (cth. rumus pembezaan asas) dan hafal.",
+   "Tunjukkan jalan kerja: markah diberi untuk setiap langkah, bukan hanya jawapan akhir.",
+   "Untuk Bahagian B dan C, baca semua soalan dahulu dan pilih soalan daripada bab yang paling anda kuasai — jangan buang masa pada soalan yang tidak dipilih.",
+   "Gunakan kalkulator saintifik yang dibenarkan dan semak mod radian/darjah sebelum menjawab soalan trigonometri."
+  ]
+ },
+ "sejarah": {
+  "ok": false,
+  "papers": [
+   {"k": "Kertas 1 (1249/1)", "masa": "1 jam", "markah": 40, "bah": [
+     ["Soalan objektif", "40 markah", "40 soalan aneka pilihan, jawab semua."]]},
+   {"k": "Kertas 2 (1249/2)", "masa": "2 jam 30 minit", "markah": 100, "bah": [
+     ["Bahagian A", "40 markah", "Soalan struktur, jawab semua."],
+     ["Bahagian B", "60 markah", "Soalan esei, jawab 3 soalan sahaja."]]}
+  ],
+  "tips": [
+   "Kertas 2 Bahagian A banyak soalan bernilai 2–4 markah — beri isi yang tepat dan ringkas, satu isi bagi setiap markah.",
+   "Untuk esei Bahagian B, susun jawapan ikut isi + huraian + contoh, dan jawab soalan KBAT dengan pendapat yang disokong fakta sejarah.",
+   "Hafal tarikh, tokoh dan peristiwa penting setiap bab — soalan objektif Kertas 1 menguji fakta dari semua bab Tingkatan 4 dan 5."
+  ]
+ },
+ "bm": {
+  "ok": false,
+  "papers": [
+   {"k": "Kertas 1 (1103/1) – Penulisan", "masa": "2 jam", "markah": 100, "bah": [
+     ["Bahagian A", "30 markah", "Wajib. Huraikan pendapat berdasarkan grafik/bahan rangsangan, 150–200 patah perkataan."],
+     ["Bahagian B", "70 markah", "Pilih 1 daripada 4 soalan. Karangan 350–500 patah perkataan."]]},
+   {"k": "Kertas 2 (1103/2)", "masa": "2 jam 30 minit", "markah": 100, "bah": [
+     ["Bahagian A: Sistem dan Aplikasi Bahasa", "35 markah", "Golongan kata: kenal pasti dalam petikan dan bina ayat sendiri (8 markah); ayat: cth. ayat majmuk kepada ayat tunggal atau ayat aktif kepada pasif (6 markah); kenal pasti dan betulkan kesalahan bahasa; peribahasa dan maksudnya (6 markah)."],
+     ["Bahagian B: Pemahaman", "35 markah", "Soalan pemahaman berdasarkan Bahan 1 dan Bahan 2, termasuk petikan KOMSAS (prosa/puisi) dan soalan novel Tingkatan 4 & 5."],
+     ["Bahagian C: Rumusan", "30 markah", "Rumusan tidak melebihi 120 patah perkataan."]]}
+  ],
+  "tips": [
+   "Bahagian A Kertas 1 hanya 150–200 patah perkataan — rancang 3 isi yang jelas berdasarkan bahan, jangan melebihi had.",
+   "Untuk karangan Bahagian B, pilih soalan yang anda boleh beri sekurang-kurangnya 4 isi dengan huraian dan contoh.",
+   "Rumusan: patuhi had 120 patah perkataan; isi tersurat dan tersirat perlu ditulis dengan ayat sendiri.",
+   "Soalan novel memerlukan anda menguasai dua buah novel yang dipelajari — sediakan peristiwa dan watak utama setiap novel."
+  ]
+ }
+}
