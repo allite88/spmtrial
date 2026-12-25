@@ -1111,9 +1111,8 @@ def collection_body(y, rows_by_subj, state=None):
         if (i + 1) % 4 == 0 and i + 1 < len(rows_by_subj): body.append(ad("incontent"))
     return body
 
-# older state pages that Google had in its index on 2026-12-21 (Search Console → Indexed pages): do not throw them out
-KEEP_INDEXED = {f"/soalan-percubaan-spm-{x}/" for x in ("2020/terengganu", "2021/johor", "2021/melaka", "2021/mrsm", "2022/terengganu",
-                                                        "2023/pahang", "2023/pulau-pinang", "2024/kelantan")}
+# older state pages that are really in Google's index (Search Console → URL Inspection, 2026-12-25): do not throw them out
+KEEP_INDEXED = {f"/soalan-percubaan-spm-{x}/" for x in ("2022/terengganu", "2023/pahang")}
 
 def name_buttons(html_, prefix):
     """State pages: every paper button says in full what it opens (screen readers, and anything that reads links without the row)."""
