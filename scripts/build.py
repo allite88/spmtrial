@@ -4,7 +4,7 @@
 All resources are LINKS to publicly shared files (Google Drive etc.). Nothing is downloaded.
 Edit SITE_URL / SITE_NAME below before deploying.
 """
-import json, re, os, html, shutil, datetime, hashlib
+import json, re, os, html, shutil, datetime, hashlib, urllib.parse
 from collections import Counter, OrderedDict, defaultdict
 from urllib.parse import urlparse
 
@@ -350,6 +350,14 @@ JS = open(os.path.join(os.path.dirname(__file__), "app.js"), encoding="utf-8").r
 def jsonld(obj):
     return '<script type="application/ld+json">%s</script>' % json.dumps(obj, ensure_ascii=False).replace("</", "<\\/")
 
+ORG = {"@type": "Organization", "@id": SITE_URL + "/#org", "name": SITE_NAME, "url": SITE_URL + "/"}
+WEB = {"@type": "WebSite", "@id": SITE_URL + "/#web", "name": SITE_NAME, "url": SITE_URL + "/"}
+
+def item_list(items):
+    """ItemList for things that are visible on the page: [(name, url path or #anchor on this site)]."""
+    return {"@type": "ItemList", "numberOfItems": len(items),
+            "itemListElement": [{"@type": "ListItem", "position": i + 1, "name": n, "url": SITE_URL + u} for i, (n, u) in enumerate(items)]}
+
 def breadcrumb_ld(items):
     return {"@context": "https://schema.org", "@type": "BreadcrumbList",
             "itemListElement": [{"@type": "ListItem", "position": i + 1, "name": n, "item": SITE_URL + u} for i, (n, u) in enumerate(items)]}
@@ -359,11 +367,11 @@ def faq_ld(faqs):
             "mainEntity": [{"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": re.sub("<[^>]+>", "", a)}} for q, a in faqs]}
 
 NEW_DATES = {}
-PROMO = '<div id="spx" class="spx"></div>'
+PROMO = '<div class="promo" id="promo"><div id="sup-strip"></div><div id="spx" class="spx"></div><div id="cmx"></div></div>'
 
 def place_promo(path, body):
-    """Sponsor + community boxes come after the first block of papers (home: app.js puts them under the hero)."""
-    if path == "/": return PROMO + "\n" + body
+    """Sponsor + community boxes come after the first block of papers (home: after the state links)."""
+    if path == "/": return body.replace("<!--promo-->", PROMO, 1)
     i = body.find('<details class="yr"')
     j = body.find("</details>", i) if i >= 0 else -1
     if j < 0: return body + "\n" + PROMO
@@ -430,7 +438,6 @@ def page(path, title, desc, body, crumbs=None, lds=(), keywords="", noindex=Fals
     </nav>
   </div>
 </header>
-<div id="sup-strip"></div>
 <main id="main" class="wrap">
 {crumbs_html}
 {body}
@@ -440,6 +447,7 @@ def page(path, title, desc, body, crumbs=None, lds=(), keywords="", noindex=Fals
   <div class="wrap">
     <p><strong>{E(SITE_NAME)}</strong> — direktori pautan bahan SPM (soalan percubaan, soalan sebenar, nota, buku teks) yang dikongsi secara awam. Semua fail dihoskan oleh pemilik asal (kebanyakannya Google Drive); kami hanya menyusun pautan supaya lebih mudah dicari.</p>
     <p class="muted">Hak cipta bahan milik penulis / sekolah / jabatan pendidikan berkenaan. Dikemas kini {TODAY}.</p>
+    <p class="muted">Pautan rosak atau label salah? <a data-lapor href="mailto:{E(CONTACT)}?subject={urllib.parse.quote('Lapor pautan: ' + path)}&amp;body={urllib.parse.quote('Halaman: ' + canon + chr(10) + 'Kertas (subjek, tahun, negeri): ' + chr(10) + 'Masalah: ')}">Lapor melalui e-mel</a>.</p>
     <p class="muted"><a href="/">Utama</a> · <a href="/cari/">Cari</a> · <a href="/panduan-trial-spm/">Panduan Trial SPM</a> · <a href="/kongsi/">Kongsi Kertas</a> · <a href="/cetak/">🖨 Servis Cetak</a> · <a href="/soalan-sebenar-spm/">Soalan Sebenar SPM</a> · <a href="/tentang/">Tentang Kami</a> · <a href="/hubungi/">Hubungi</a> · <a href="/privasi/">Dasar Privasi</a> · <a href="/sitemap.xml">Sitemap</a></p>
   </div>
 </footer>
@@ -824,6 +832,20 @@ def cell(rs, what):
 
 MATRIX_NOTE = "✓ = semua set ada skema jawapan; ✓2 = 2 set ada skema; tiada ✓ = skema belum ada; – = belum ada kertas dalam koleksi ini. Tekan sel untuk terus ke kertasnya."
 
+def missing_note(slug, name):
+    """Say plainly when there are no trial papers, or none from a state for the two latest years."""
+    rows = [r for b in store[slug].get("percubaan", []) for r in b["rows"] if r["year"] and is_set(r)]
+    a, b = trial_years[0], trial_years[1]
+    if not rows:
+        return (f'<p class="note"><b>Belum ada soalan percubaan SPM {E(name)}</b> dalam koleksi ini, termasuk {a} dan {b}. '
+                'Bahan yang ada disenaraikan di bawah. Ada kertasnya? <a href="/kongsi/">Kongsi di sini</a>.</p>')
+    got = {r["year"] for r in rows if r["state"]}
+    miss = [y for y in (a, b) if y not in got]
+    if not miss: return ""
+    latest = max(r["year"] for r in rows)
+    return (f'<p class="note"><b>Belum ada kertas negeri untuk {" dan ".join(map(str, miss))}</b> bagi {E(name)} dalam koleksi ini. '
+            f'Kertas percubaan terkini yang ada: {latest}.</p>')
+
 def state_index(slug, name):
     """Subject page: state × year table (answers "is there a Johor 2025 paper, with answers?")."""
     rows = [r for b in store[slug].get("percubaan", []) for r in b["rows"] if r["year"] and r["state"] and is_set(r)]
@@ -1004,9 +1026,14 @@ for s in subjects_live:
     faqs, yrs, states = subj_faq(slug)
     types_present = [t for t in TYPES if store[slug].get(t) or articles[slug].get(t)]
     yr_txt = f"{yrs[-1]}–{yrs[0]}" if yrs else ""
-    h1 = f"Trial SPM {name}{' ' + str(yrs[0]) if yrs else ''}: Soalan Percubaan + Skema Jawapan, Soalan Sebenar, Nota & Buku Teks"
-    desc = (f"{total} pautan bahan SPM {name} ({en}) tersusun: soalan percubaan {yr_txt} + skema jawapan ikut negeri, "
-            f"soalan sebenar SPM, nota ringkas, latihan dan buku teks Tingkatan 4 & 5. Buka terus di Google Drive.")
+    # name only what the page really has
+    parts = [x for x, k in (("Soalan Percubaan + Skema Jawapan", "percubaan"), ("Soalan Sebenar", "sebenar"), ("Nota", "nota"), ("Latihan & Modul", "latihan"), ("Buku Teks", "bukuteks")) if k in types_present and (k != "latihan" or not yrs)]
+    has = (", ".join(parts[:-1]) + " & " + parts[-1]) if len(parts) > 1 else (parts[0] if parts else "Bahan")
+    h1 = f"Trial SPM {name} {yrs[0]}: {has}" if yrs else f"{name} SPM: {has}"
+    if not yrs: desc = f"{total} pautan bahan SPM {name} ({en}): {has}. Belum ada soalan percubaan dalam koleksi ini. Buka terus, percuma."
+    else:
+        desc = (f"{total} pautan bahan SPM {name} ({en}) tersusun: soalan percubaan {yr_txt} + skema jawapan ikut negeri, "
+                f"soalan sebenar SPM, nota ringkas, latihan dan buku teks Tingkatan 4 & 5. Buka terus di Google Drive.")
     tabs = "".join('<a href="#%s">%s <em>%d</em></a>' % (t, TYPES[t][0], count_links(slug, t) + len(articles[slug].get(t, []))) for t in types_present)
     body = [f'<h1>{E(h1)}</h1>',
             f'<p class="lead">Koleksi <strong>{total}</strong> pautan bahan <strong>{E(name)}</strong> ({E(en)}) untuk calon SPM — '
@@ -1014,6 +1041,7 @@ for s in subjects_live:
             + (f' daripada {len(states)} negeri/institusi' if states else '')
             + '. Klik butang untuk buka fail terus. <span class="legend"><i class="c c-paper">Kertas</i><i class="c c-ans">Jawapan</i><i class="c c-quiz">Kuiz online</i><i class="c c-doc">Bahan</i></span></p>',
             summary_box(slug, name, en),
+            missing_note(slug, name),
             state_index(slug, name),
             f'<nav class="tabs" aria-label="Bahagian">{tabs}</nav>',
             '<div class="filters" data-filters><input type="search" placeholder="Tapis dalam halaman ini (cth: johor, bab 3, kertas 2)" aria-label="Tapis">']
@@ -1050,13 +1078,13 @@ for s in subjects_live:
             f'<a class="card" href="/spm/{x[0]}/"><b>{E(x[1])}</b><span>{count_links(x[0])} pautan</span></a>' for x in related) + "</div></section>")
     path = f"/spm/{slug}/"
     lds = [{"@context": "https://schema.org", "@type": "CollectionPage", "name": h1, "description": desc, "url": SITE_URL + path,
-            "inLanguage": "ms-MY", "dateModified": TODAY, "isPartOf": {"@type": "WebSite", "name": SITE_NAME, "url": SITE_URL + "/"},
+            "inLanguage": "ms-MY", "dateModified": TODAY, "isPartOf": WEB, "publisher": ORG,
             "about": {"@type": "Thing", "name": f"{name} SPM ({en})"},
             "audience": {"@type": "EducationalAudience", "educationalRole": "student"},
             "educationalLevel": "SPM (Sijil Pelajaran Malaysia), Tingkatan 4 & 5"},
            faq_ld(faqs)]
     kw = f"soalan percubaan spm {name.lower()}, {name.lower()} spm, skema jawapan {name.lower()}, trial spm {en.lower()}, nota {name.lower()} tingkatan 4, nota {name.lower()} tingkatan 5, buku teks {name.lower()}"
-    page(path, (f"Soalan Percubaan SPM {yrs[0]} {name} + Skema Jawapan (Trial SPM {en})" if yrs else f"{name} SPM — Nota, Buku Teks & Latihan | {SITE_NAME}"),
+    page(path, (f"Soalan Percubaan SPM {yrs[0]} {name} + Skema Jawapan (Trial SPM {en})" if yrs else f"{name} SPM — {has} | {SITE_NAME}"),
          desc, "\n".join(body), crumbs=[("Utama", "/"), ("Subjek", "/#subjek"), (name, path)], lds=lds, keywords=kw, noindex=total == 0)   # nothing to open: not for Google
     # search index
     for t in store[slug]:
@@ -1067,7 +1095,7 @@ for s in subjects_live:
                 full = (ctx + " › " + lab) if ctx and ctx != lab else lab
                 search_index.append([slug, t, r["year"] or 0, full,
                                      " ".join(l["t"] for l in r["links"]), layout_json(r),
-                                     r["rid"]])
+                                     r["rid"], r["state"] or ""])
 
 # ---- year pages + state pages
 def slugify(x): return re.sub(r"[^a-z0-9]+", "-", x.lower()).strip("-")
@@ -1081,6 +1109,17 @@ def collection_body(y, rows_by_subj, state=None):
         body.append(f'<p class="srcl"><a href="/spm/{s_[0]}/#percubaan">Semua tahun untuk {E(s_[1])} →</a></p></div></details>')
         if (i + 1) % 4 == 0 and i + 1 < len(rows_by_subj): body.append(ad("incontent"))
     return body
+
+# older state pages that Google had in its index on 2026-12-21 (Search Console → Indexed pages): do not throw them out
+KEEP_INDEXED = {f"/soalan-percubaan-spm-{x}/" for x in ("2020/terengganu", "2021/johor", "2021/melaka", "2021/mrsm", "2022/terengganu",
+                                                        "2023/pahang", "2023/pulau-pinang", "2024/kelantan")}
+
+def name_buttons(html_, prefix):
+    """State pages: every paper button says in full what it opens (screen readers, and anything that reads links without the row)."""
+    def row(m):
+        lab = m.group(2)
+        return m.group(1) + re.sub(r'(<a class="c c-(?:paper|ans)"[^>]*?) title="([^"]*)"', lambda a: f'{a.group(1)} title="{a.group(2)}" aria-label="{a.group(2)} — {prefix} {lab}"', m.group(3))
+    return re.sub(r'(<div class="rl" title="([^"]*)">)(.*?</div></div>)', row, html_, flags=re.S)
 
 def year_summary(y, rows_by_subj, st_count):
     rows_by_subj = [(s_, [r for r in rs if is_set(r)]) for s_, rs in rows_by_subj]
@@ -1143,7 +1182,8 @@ for y in trial_years:
     body.append('<section class="sec faq"><h2>Soalan Lazim</h2>' + "".join(f'<details><summary>{E(q)}</summary><p>{E(a)}</p></details>' for q, a in faqs) + "</section>")
     page(path, f"Soalan Percubaan SPM {y} + Skema Jawapan (Trial SPM {y}) {'Semua Subjek & Negeri' if many else what}", desc, "\n".join(body),
          crumbs=[("Utama", "/"), (f"Trial SPM {y}", path)],
-         lds=[{"@context": "https://schema.org", "@type": "CollectionPage", "name": h1, "description": desc, "url": SITE_URL + path, "inLanguage": "ms-MY", "dateModified": TODAY}, faq_ld(faqs)],
+         lds=[{"@context": "https://schema.org", "@type": "CollectionPage", "name": h1, "description": desc, "url": SITE_URL + path, "inLanguage": "ms-MY", "dateModified": TODAY, "isPartOf": WEB, "publisher": ORG,
+               "mainEntity": item_list([(f"Trial SPM {y} {s_[1]}", f"{path}#{s_[0]}") for s_, _ in rows_by_subj])}, faq_ld(faqs)],
          keywords=f"soalan percubaan spm {y}, trial spm {y}, skema jawapan percubaan spm {y}, soalan trial spm {y}{' semua subjek' if many else ''}, trial paper spm {y}")
 
     # ---- one page per state for this year
@@ -1162,7 +1202,7 @@ for y in trial_years:
               f'<nav class="tabs wrapw" aria-label="Subjek">' + "".join(f'<a href="#{s_[0]}">{E(s_[1])}</a>' for s_, _ in rbs) + "</nav>",
               '<div class="filters" data-filters><input type="search" placeholder="Tapis (cth: kimia, kertas 2, jawapan)" aria-label="Tapis"><span class="fcount" data-fcount></span></div>',
               ad("top")]
-        sb += collection_body(y, rbs, state=st)
+        sb += [name_buttons(x, "Trial SPM") for x in collection_body(y, rbs, state=st)]
         sb.append(s_full)
         sb.append(f'<section class="sec"><h2>Negeri lain — Trial SPM {y}</h2><nav class="tabs wrapw">{others}</nav><p class="muted"><a href="{path}">← Semua negeri &amp; subjek Trial SPM {y}</a></p></section>')
         sb.append(ad("bottom"))
@@ -1172,9 +1212,10 @@ for y in trial_years:
         sb.append('<section class="sec faq"><h2>Soalan Lazim</h2>' + "".join(f'<details><summary>{E(q)}</summary><p>{E(a)}</p></details>' for q, a in sfaq) + "</section>")
         page(spath, f"Soalan Percubaan SPM {y} {st} + Skema Jawapan (Trial SPM {st} {y})", sdesc, "\n".join(sb),
              crumbs=[("Utama", "/"), (f"Trial SPM {y}", path), (st, spath)],
-             lds=[{"@context": "https://schema.org", "@type": "CollectionPage", "name": sh1, "description": sdesc, "url": SITE_URL + spath, "inLanguage": "ms-MY", "dateModified": TODAY}, faq_ld(sfaq)],
+             lds=[{"@context": "https://schema.org", "@type": "CollectionPage", "name": sh1, "description": sdesc, "url": SITE_URL + spath, "inLanguage": "ms-MY", "dateModified": TODAY, "isPartOf": WEB, "publisher": ORG,
+                   "mainEntity": item_list([(f"Trial SPM {y} {st} {s_[1]}", f"{spath}#{s_[0]}") for s_, _ in rbs])}, faq_ld(sfaq)],
              keywords=f"soalan percubaan spm {y} {st.lower()}, trial spm {st.lower()} {y}, skema jawapan percubaan spm {y} {st.lower()}",
-             noindex=y not in trial_years[:2])   # older state pages repeat the year/subject pages: kept for visitors, not for Google
+             noindex=y not in trial_years[:2] and spath not in KEEP_INDEXED)   # older state pages repeat the year/subject pages: kept for visitors, not for Google
 
 # ---- soalan sebenar page
 path = "/soalan-sebenar-spm/"
@@ -1183,6 +1224,9 @@ rows_by_subj = [x for x in rows_by_subj if x[1]]
 total = sum(len(r["links"]) for _, rs in rows_by_subj for r in rs)
 body = ["<h1>Soalan Sebenar SPM Tahun Lepas + Jawapan (Semua Subjek)</h1>",
         f'<p class="lead"><strong>{total}</strong> pautan kertas peperiksaan sebenar SPM untuk <strong>{len(rows_by_subj)}</strong> subjek, kebanyakannya dengan ulasan atau contoh jawapan.</p>',
+        '<section class="tldr" aria-label="Tentang bahan ini"><h2>Sebelum anda guna</h2><ul><li><b>Kertas</b> = soalan peperiksaan sebenar SPM. <b>Jawapan / ulasan</b> biasanya disediakan oleh guru atau penerbit, bukan skema rasmi Lembaga Peperiksaan.</li>'
+        f'<li>{E(SITE_NAME)} bukan laman rasmi Kementerian Pendidikan Malaysia. Maklumat rasmi: <a href="https://lp.moe.gov.my/" target="_blank" rel="noopener">Lembaga Peperiksaan</a>.</li>'
+        f'<li>Mencari kertas percubaan negeri, MRSM atau SBP? Lihat <a href="/soalan-percubaan-spm-{trial_years[0]}/">Trial SPM {trial_years[0]}</a>.</li></ul></section>',
         '<nav class="tabs wrapw">' + "".join(f'<a href="#{s[0]}">{E(s[1])}</a>' for s, _ in rows_by_subj) + "</nav>",
         '<div class="filters" data-filters><input type="search" placeholder="Tapis (cth: 2024, kertas 2)" aria-label="Tapis"><span class="fcount" data-fcount></span></div>', ad("top")]
 for i_, (s, rs) in enumerate(rows_by_subj):
@@ -1205,7 +1249,7 @@ page("/cari/", f"Cari Bahan SPM — Soalan Percubaan, Nota, Buku Teks | {SITE_NA
      f"Cari antara {TOTAL} pautan bahan SPM ikut subjek, tahun, negeri dan jenis bahan.",
      '<h1>Cari bahan SPM</h1><div class="bigsearch"><input id="q" type="search" autofocus placeholder="cth: kimia %d johor jawapan"' % trial_years[0] + ' aria-label="Kata carian">'
      '<select id="qt" aria-label="Jenis"><option value="">Semua jenis</option>' + "".join(f'<option value="{k}">{E(v[0])}</option>' for k, v in TYPES.items()) + '</select></div>' +
-     ad("top") + '<p class="muted" id="qinfo">Taip sekurang-kurangnya 2 huruf. Gunakan beberapa kata untuk carian lebih tepat.</p><div id="results" class="rows"></div>',
+     ad("top") + '<noscript><p><b>Carian memerlukan JavaScript.</b> Tanpa JavaScript, pilih terus:</p><p>Subjek: ' + " · ".join(f'<a href="/spm/{s_[0]}/">{E(s_[1])}</a>' for s_ in subjects_live) + '</p><p>Tahun: ' + " · ".join(f'<a href="/soalan-percubaan-spm-{y}/">Trial SPM {y}</a>' for y in trial_years) + '</p></noscript>' + '<p class="muted" id="qinfo">Taip sekurang-kurangnya 2 huruf. Gunakan beberapa kata untuk carian lebih tepat.</p><div id="results" class="rows"></div>',
      crumbs=[("Utama", "/"), ("Cari", "/cari/")], noindex=True)   # search results page: nothing for Google to index
 
 # ---- next year's trial page, before any of its papers exist (e.g. /soalan-percubaan-spm-2027/ while the latest is 2026).
@@ -1324,7 +1368,7 @@ home_faqs = [
 ]
 body = f"""
 <section class="hero">
-  <h1>Trial SPM {trial_years[0]}: Soalan Percubaan SPM + Skema Jawapan Semua Subjek &amp; Negeri</h1>
+  <h1>Soalan Percubaan SPM (Trial SPM) {trial_years[-1]}–{trial_years[0]} + Skema Jawapan, Ikut Subjek &amp; Negeri</h1>
   <p class="lead">{E(SITE_TAGLINE)}. <strong>{TOTAL:,}</strong> pautan soalan percubaan, soalan sebenar, nota dan buku teks untuk <strong>{len(subjects_live)}</strong> subjek — klik terus, percuma, tiada pendaftaran. Kertas baharu disemak kali terakhir {CHECKED}.</p>
   <form class="bigsearch" action="/cari/" role="search"><input type="search" name="q" placeholder="Cari subjek, tahun, negeri… cth: sejarah 2025 kedah" aria-label="Cari"><button>Cari</button></form>
   <div class="quick">
@@ -1336,7 +1380,8 @@ body = f"""
   </div>
 </section>
 {ad("top")}
-<section class="sec"><h2>Trial SPM {trial_years[0]} ikut negeri</h2><nav class="tabs wrapw">{''.join(f'<a href="/soalan-percubaan-spm-{trial_years[0]}/{sl}/">{E(st)} <em>{n}</em></a>' for st, sl, n in STATE_PAGES[trial_years[0]])}</nav></section>
+<section class="sec" id="negeri"><h2>Trial SPM {trial_years[0]} ikut negeri</h2><nav class="tabs wrapw">{''.join(f'<a href="/soalan-percubaan-spm-{trial_years[0]}/{sl}/">{E(st)} <em>{n}</em></a>' for st, sl, n in STATE_PAGES[trial_years[0]])}</nav></section>
+<!--promo-->
 <section id="subjek" class="sec"><h2>Pilih subjek</h2>{''.join(cards)}</section>
 {ad("incontent")}
 <section class="sec"><h2>Soalan percubaan ikut tahun</h2><div class="grid sm">{(f'<a class="card" href="/soalan-percubaan-spm-{NEXT_YEAR}/"><b>Trial SPM {NEXT_YEAR}</b><span>Akan datang — dapatkan notis →</span></a>' if NEXT_YEAR else '')}{''.join(f'<a class="card" href="/soalan-percubaan-spm-{y}/"><b>Trial SPM {y}</b><span>{len([1 for s_ in subjects_live if any(r["year"] == y for b in store[s_[0]].get("percubaan", []) for r in b["rows"])])} subjek</span></a>' for y in trial_years)}</div></section>
@@ -1348,11 +1393,11 @@ body = f"""
 {ad("bottom")}
 <section class="sec faq"><h2>Soalan Lazim</h2>{''.join(f'<details><summary>{E(q)}</summary><p>{E(a)}</p></details>' for q, a in home_faqs)}</section>
 """
-page("/", f"Trial SPM {trial_years[0]} — Soalan Percubaan SPM {trial_years[0]} + Skema Jawapan Semua Subjek | {SITE_NAME}",
+page("/", f"Soalan Percubaan SPM (Trial SPM) {trial_years[-1]}–{trial_years[0]} + Skema Jawapan, Semua Negeri | {SITE_NAME}",
      f"Direktori bahan SPM tersusun: {TOTAL:,} pautan soalan percubaan {trial_years[-1]}–{trial_years[0]} + skema jawapan ikut negeri, soalan sebenar SPM, nota ringkas dan buku teks untuk {len(subjects_live)} subjek.",
-     body, lds=[{"@context": "https://schema.org", "@type": "WebSite", "name": SITE_NAME, "url": SITE_URL + "/", "inLanguage": "ms-MY",
+     body, lds=[{"@context": "https://schema.org", **WEB, "inLanguage": "ms-MY", "publisher": ORG,
                  "potentialAction": {"@type": "SearchAction", "target": SITE_URL + "/cari/?q={search_term_string}", "query-input": "required name=search_term_string"}},
-                {"@context": "https://schema.org", "@type": "Organization", "name": SITE_NAME, "url": SITE_URL + "/"},
+                {"@context": "https://schema.org", **ORG, "logo": SITE_URL + "/og.png", "email": CONTACT},
                 faq_ld(home_faqs)],
      keywords=f"soalan percubaan spm {trial_years[0]}, trial spm, skema jawapan spm, soalan sebenar spm, nota spm, buku teks tingkatan 4, buku teks tingkatan 5")
 

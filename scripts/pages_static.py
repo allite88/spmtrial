@@ -62,11 +62,29 @@ _art("/tentang/", f"Tentang Kami | {SITE_NAME}", f"Tentang {SITE_NAME}: direktor
      f"Tentang {SITE_NAME}", f"""
 <p>{E(SITE_NAME)} ialah direktori percuma yang menyusun pautan bahan ulang kaji SPM — soalan percubaan (trial) SPM beserta skema jawapan, soalan sebenar SPM, nota ringkas, latihan dan buku teks KSSM Tingkatan 4 dan 5 — supaya pelajar boleh mencarinya dengan cepat <strong>ikut subjek, tahun dan negeri</strong>.</p>
 <h2>Bagaimana kami berfungsi</h2>
-<p>Kami <strong>tidak menyimpan atau memuat naik</strong> sebarang fail. Setiap butang membuka fail yang telah dikongsi secara awam oleh pemilik asalnya (kebanyakannya di Google Drive). Kami mengumpul pautan daripada sumber awam, menyusunnya, dan mengemas kini laman ini setiap minggu.</p>
+<p>Kami <strong>tidak menyimpan atau memuat naik</strong> sebarang fail. Setiap butang membuka fail yang telah dikongsi secara awam oleh pemilik asalnya (kebanyakannya di Google Drive). Kami mengumpul pautan daripada sumber awam, menyusunnya, dan menyemak kertas baharu secara berkala. Semakan terakhir yang berjaya: {CHECKED}.</p>
+<h2>Apa yang kami semak — dan apa yang tidak</h2>
+<ul>
+<li><strong>Fail masih wujud:</strong> program kami menyemak sama ada fail Google Drive masih ada. Fail yang telah dipadam oleh pemiliknya tidak dipaparkan.</li>
+<li><strong>Subjek, tahun dan negeri:</strong> disusun secara automatik mengikut nama kertas yang diberi oleh sumber asal.</li>
+<li><strong>Kami tidak membuka dan membaca setiap kertas.</strong> Kesilapan label boleh berlaku, jadi semak muka depan kertas sebelum menjawab. Jika salah, sila beritahu kami.</li>
+</ul>
+<h2>Cara kami mengira</h2>
+<ul>
+<li><strong>Pautan</strong> = satu butang yang membuka satu fail (contohnya Kertas 1 sahaja).</li>
+<li><strong>Set</strong> = kertas soalan satu subjek daripada satu negeri, daerah atau sekolah; satu set boleh ada Kertas 1, Kertas 2 dan jawapan.</li>
+<li><strong>Ada skema jawapan</strong> = set itu mempunyai sekurang-kurangnya satu butang Jawapan. Nama butang menunjukkan kertas yang diliputi, contohnya <em>Jawapan K1 K2</em>.</li>
+</ul>
+<h2 id="pembetulan">Rekod pembetulan</h2>
+<ul>
+<li><strong>25 Disember 2026:</strong> {len(DEAD)} fail yang telah dipadam oleh pemiliknya dibuang daripada senarai. Beberapa kertas soalan sebenar yang tersenarai sebagai percubaan dipindahkan ke bahagian yang betul. Halaman 2018 kini menyatakan dengan jelas bahawa ia hanya ada dua subjek.</li>
+</ul>
+<p>Jumpa kesilapan? <a data-lapor href="mailto:{E(CONTACT)}?subject=Pembetulan%20SPMTrial">Hantar e-mel</a> dengan nama kertas dan alamat halaman.</p>
 <h2>Hak cipta &amp; permintaan pemadaman</h2>
 <p>Hak cipta setiap bahan milik penulis, sekolah atau jabatan pendidikan berkenaan. Jika anda pemilik bahan dan mahu pautan dibuang atau dibetulkan, sila <a href="/hubungi/">hubungi kami</a> dengan pautan berkenaan dan kami akan mengambil tindakan secepat mungkin.</p>
-<h2>Iklan</h2>
-<p>Laman ini dibiayai oleh iklan supaya kekal percuma untuk pelajar. Lihat <a href="/privasi/">Dasar Privasi</a> untuk maklumat tentang kuki dan iklan.</p>""",
+<h2>Iklan, servis cetak dan kuiz</h2>
+<p>Ruang bertanda <strong>Iklan · Penaja</strong> ialah iklan berbayar. Kami juga menawarkan <a href="/cetak/">servis cetak dan pos</a> berbayar; memuat turun kertas sendiri tetap percuma. Butang <strong>Allite</strong> membuka kuiz di laman latihan rakan kami.</p>
+<p>Pendapatan ini membantu laman ini kekal percuma untuk pelajar. Lihat <a href="/privasi/">Dasar Privasi</a> untuk maklumat tentang kuki dan iklan.</p>""",
      [("Utama", "/"), ("Tentang Kami", "/tentang/")])
 
 # ---- Hubungi
@@ -82,7 +100,15 @@ _art("/privasi/", f"Dasar Privasi | {SITE_NAME}", f"Dasar privasi {SITE_NAME}: k
      "Dasar Privasi", f"""
 <p>Dikemas kini: {TODAY}. Dasar ini menerangkan maklumat yang dikumpul apabila anda menggunakan {E(SITE_URL)}.</p>
 <h2>Maklumat yang kami kumpul</h2>
-<p>Kami tidak meminta pendaftaran dan tidak mengumpul maklumat peribadi seperti nama atau e-mel melainkan anda menghubungi kami secara sukarela. Pelayan hos mungkin merekod data teknikal asas (alamat IP, jenis pelayar, halaman dilawati) untuk keselamatan dan statistik.</p>
+<p>Tiada pendaftaran diperlukan untuk menggunakan laman ini. Kami hanya menerima maklumat peribadi yang anda berikan sendiri:</p>
+<ul>
+<li><strong>Kongsi kertas:</strong> nombor WhatsApp, dan nama serta sekolah jika anda mengisinya. Digunakan untuk menghubungi anda tentang kertas itu dan tidak dipaparkan di laman.</li>
+<li><strong>Servis cetak:</strong> senarai kertas, jumlah dan nombor pesanan disimpan sehingga 400 hari. Nama, alamat dan nombor telefon anda dihantar melalui WhatsApp, bukan disimpan di laman ini.</li>
+<li><strong>E-mel atau WhatsApp:</strong> apa-apa yang anda tulis kepada kami.</li>
+</ul>
+<h2>Statistik penggunaan</h2>
+<p>Kami menggunakan Google Analytics untuk mengetahui halaman dan kertas yang dibuka, penapis yang digunakan dan carian yang tiada hasil. Alamat halaman carian, termasuk perkataan yang anda taip, turut direkodkan — jangan taip maklumat peribadi di kotak carian. Nama dan nombor telefon dari borang tidak dihantar ke Google Analytics. Google Analytics menggunakan kuki; anda boleh menyekatnya melalui tetapan pelayar atau <a href="https://tools.google.com/dlpage/gaoptout" rel="noopener">alat tarik diri Google</a>.</p>
+<p> Pelayan hos mungkin merekod data teknikal asas (alamat IP, jenis pelayar, halaman dilawati) untuk keselamatan dan statistik.</p>
 <h2>Kuki dan iklan</h2>
 <ul>
 <li>Pembekal pihak ketiga, termasuk Google, menggunakan kuki untuk memaparkan iklan berdasarkan lawatan terdahulu pengguna ke laman web ini atau laman web lain.</li>
