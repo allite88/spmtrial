@@ -182,3 +182,15 @@ body:has(#ctbar){padding-bottom:64px}
 .fmt .fmt-p h3{margin:0 0 2px;font-size:1rem}
 .fmt .fmt-p ul{margin:6px 0 0;padding-left:1.1em}
 .fmt .fmt-p li{margin:4px 0}
+
+/* state × year / state × subject tables */
+.mx{margin:0 0 14px;border:1px solid var(--line);border-radius:12px;background:var(--card);padding:0 14px}
+.mx summary{cursor:pointer;padding:11px 0;font-weight:600}.mx summary em{font-style:normal;font-weight:400;color:var(--mut);font-size:.88rem;margin-left:6px}
+.mx .tblw{overflow:auto;-webkit-overflow-scrolling:touch;max-height:70vh}
+.mx table.cmp{border-collapse:collapse;width:100%;font-size:.9rem}
+.mx .cmp th,.mx .cmp td{padding:7px 9px;border-bottom:1px solid rgba(127,127,127,.25);text-align:center;white-space:nowrap}
+.mx .cmp th:first-child{text-align:left;position:sticky;left:0;background:var(--card);z-index:1}
+.mx .cmp td a{display:inline-block;padding:2px 4px}
+.compare .cmp tbody th{font-weight:600}
+.compare .cmp th.l,.compare .cmp td.l{text-align:left!important;min-width:180px}
+.row:target{outline:2px solid #0f766e;outline-offset:2px;border-radius:8px}

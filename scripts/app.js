@@ -109,6 +109,9 @@ QZP.then(applyAllite);
     if(added)QZP.then(applyAllite);
   }).catch(function(){});
 })();
+// ---- a link to one set (#r-…): open the year it sits in, then scroll to it
+var openHash=function(){var h=location.hash;if(h.indexOf("#r-")!==0)return;var el=document.getElementById(decodeURIComponent(h.slice(1)));if(!el)return;var d=el.closest("details");if(d&&!d.open)d.open=true;setTimeout(function(){el.scrollIntoView({block:"center"})},30)};
+window.addEventListener("hashchange",openHash);openHash();
 var norm=function(s){return (s||"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"")};
 // ---- in-page filters
 var f=document.querySelector("[data-filters]");

@@ -4,7 +4,7 @@
 All resources are LINKS to publicly shared files (Google Drive etc.). Nothing is downloaded.
 Edit SITE_URL / SITE_NAME below before deploying.
 """
-import json, re, os, html, shutil, datetime
+import json, re, os, html, shutil, datetime, hashlib
 from collections import Counter, OrderedDict, defaultdict
 from urllib.parse import urlparse
 
@@ -21,7 +21,14 @@ GA4 = CFG.get("ga4_measurement_id", "").strip()
 GSC = CFG.get("search_console_verification", "").strip()
 AD_PREVIEW = os.environ.get("AD_PREVIEW") == "1" or CFG.get("ads_show_placeholders", False)
 SITE_TAGLINE = "Semua bahan SPM dalam satu tempat — tersusun ikut subjek, tahun dan negeri"
-TODAY = datetime.date.today().isoformat()
+REAL_TODAY = datetime.date.today().isoformat()
+TODAY = "@@PAGE-DATE@@"      # replaced in page() by the day this page's content last changed (data/page-dates.json)
+CHECKED = "@@CHECKED@@"      # replaced by the day the sources were last read successfully (written by update.py)
+def _read(fp):
+    try: return open(os.path.join(_ROOT, "data", fp), encoding="utf-8").read().strip()
+    except OSError: return ""
+CHECKED_DAY = _read("last-crawl.txt") or REAL_TODAY
+PAGE_DATES = json.loads(_read("page-dates.json") or "{}")   # {path: [content hash, date]}
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA = os.path.join(ROOT, "data", "pages.json")
@@ -121,7 +128,7 @@ def classify_group(text, default):
 STATES = ["Perlis", "Kedah", "Pulau Pinang", "Perak", "Selangor", "Kuala Lumpur", "Putrajaya", "Negeri Sembilan",
           "Melaka", "Johor", "Pahang", "Terengganu", "Kelantan", "Sabah", "Sarawak", "Labuan", "MRSM", "SBP", "YIK"]
 STATE_ALIASES = {"penang": "Pulau Pinang", "p. pinang": "Pulau Pinang", "pp": "Pulau Pinang", "n. sembilan": "Negeri Sembilan",
-                 "n9": "Negeri Sembilan", "kl": "Kuala Lumpur", "wp kuala lumpur": "Kuala Lumpur", "kuantan": "Pahang",
+                 "n9": "Negeri Sembilan", "kl": "Kuala Lumpur", "wp kuala lumpur": "Kuala Lumpur", "wpkl": "Kuala Lumpur", "jb": "Johor", "segamat": "Johor", "kulai": "Johor", "tangkak": "Johor", "kuantan": "Pahang",
                  "batu pahat": "Johor", "muar": "Johor", "kluang": "Johor", "kota tinggi": "Johor", "pasir gudang": "Johor",
                  "mpsm": None}
 
@@ -205,6 +212,8 @@ def make_rid(subj, typ, g, year):
     _rid_seen[h] += 1
     return h if _rid_seen[h] == 1 else "%s-%d" % (h, _rid_seen[h])
 
+MOVED = set()   # real papers taken out of the trial lists; they keep their print button
+
 def add_rows(subj, typ, src_url, src_title, groups, multi=False):
     rows = []
     for g in groups:
@@ -218,8 +227,15 @@ def add_rows(subj, typ, src_url, src_title, groups, multi=False):
         year = find_year(g["label"], g["ctx"], g["h3"], g["h2"]) if typ in ("percubaan", "sebenar", "amali") else None
         rows.append({"rid": make_rid(subj, typ, g, year), "src": src_url, "typ": typ, "subj": subj,
                      "h2": g["h2"], "h3": g["h3"], "ctx": g["ctx"], "label": g["label"], "year": year,
-                     "state": find_state(g["label"] + " " + g["ctx"]) if typ in ("percubaan", "amali") else None,
+                     "state": (find_state(g["label"]) or find_state(g["ctx"])) if typ in ("percubaan", "amali") else None,
                      "links": links})
+    # real SPM / SPM Ulangan papers listed on a trial page belong with the real papers (row ids stay as they were)
+    if typ == "percubaan":
+        real = [r for r in rows if re.search(r"soalan (?:peperiksaan )?sebenar|\bspmu\b|spm ulangan", " ".join([r["h3"], r["ctx"], r["label"]]), re.I)]
+        if real:
+            rows = [r for r in rows if r not in real]
+            for r in real: r["typ"], r["state"] = "sebenar", None; MOVED.add(r["rid"])
+            store[subj]["sebenar"].append({"src": src_url, "title": src_title, "rows": real})
     if rows:
         store[subj][typ].append({"src": src_url, "title": src_title, "rows": rows})
 
@@ -319,8 +335,25 @@ def faq_ld(faqs):
     return {"@context": "https://schema.org", "@type": "FAQPage",
             "mainEntity": [{"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": re.sub("<[^>]+>", "", a)}} for q, a in faqs]}
 
+NEW_DATES = {}
+PROMO = '<div id="spx" class="spx"></div>'
+
+def place_promo(path, body):
+    """Sponsor + community boxes come after the first block of papers (home: app.js puts them under the hero)."""
+    if path == "/": return PROMO + "\n" + body
+    i = body.find('<details class="yr"')
+    j = body.find("</details>", i) if i >= 0 else -1
+    if j < 0: return body + "\n" + PROMO
+    j += len("</details>")
+    return body[:j] + "\n" + PROMO + body[j:]
+
 def page(path, title, desc, body, crumbs=None, lds=(), keywords="", noindex=False):
     canon = SITE_URL + path
+    sig = hashlib.sha1(json.dumps([title, desc, body, list(lds)], ensure_ascii=False).encode("utf-8")).hexdigest()[:12]
+    old = PAGE_DATES.get(path)
+    pdate = old[1] if old and old[0] == sig else REAL_TODAY
+    PAGE_DATES[path] = NEW_DATES[path] = [sig, pdate]
+    body = place_promo(path, body)
     crumbs_html = ""
     if crumbs:
         crumbs_html = '<nav class="crumbs" aria-label="Breadcrumb"><ol>' + "".join(
@@ -377,7 +410,6 @@ def page(path, title, desc, body, crumbs=None, lds=(), keywords="", noindex=Fals
 <div id="sup-strip"></div>
 <main id="main" class="wrap">
 {crumbs_html}
-<div id="spx" class="spx"></div>
 {body}
 <div id="sup-card"></div>
 </main>
@@ -393,6 +425,7 @@ def page(path, title, desc, body, crumbs=None, lds=(), keywords="", noindex=Fals
 </html>"""
     if BASE:
         doc = doc.replace('href="/', 'href="%s/' % BASE).replace('action="/', 'action="%s/' % BASE)
+    doc = doc.replace(TODAY, pdate).replace(CHECKED, CHECKED_DAY)
     doc = doc.replace("<script>(function(){", '<script>window.BASE=%s;window.CONTACT=%s;(function(){' % (json.dumps(BASE), json.dumps(CONTACT)), 1)
     fp = os.path.join(OUT, path.strip("/"), "index.html") if path.endswith("/") else os.path.join(OUT, path.strip("/"))
     os.makedirs(os.path.dirname(fp), exist_ok=True)
@@ -559,10 +592,24 @@ def allite_links(r):
         if u.startswith("http"): out.append({"t": name, "u": u, "k": "allite c-step"})
     return out
 
+_twin = {}
+def mark_twins():
+    g = defaultdict(list)
+    for s_ in store:
+        for b in store[s_].get("percubaan", []):
+            for r in b["rows"]:
+                lab = (r["label"] or r["ctx"] or "").strip(" :").lower()
+                if lab and r["year"]: g[(s_, r["year"], r["ctx"], lab)].append(r)
+    for rs in g.values():
+        if len(rs) > 1:
+            for i, r in enumerate(rs, 1): _twin[r["rid"]] = f" ({i} daripada {len(rs)})"
+mark_twins()
+
 def row_html(r, subj, year_ctx=None, show_label=None):
     label = show_label if show_label is not None else (r["label"] or r["ctx"] or r["h3"] or r["h2"])
     label = label.strip(" :")
     disp = strip_label(label, subj, year_ctx) if year_ctx else label
+    if disp: disp += _twin.get(r.get("rid"), "")
     attrs = ' data-y="%s" data-s="%s"' % (r["year"] or "", E(r["state"] or "")) + (' data-own="1"' if r.get("own") else "")
     lh = links_html(r)
     al = allite_links(r)
@@ -622,9 +669,15 @@ MATH = {"matematik", "addmath"}
 LANG_ESSAY = {"bm", "bi", "bahasa-cina", "bahasa-tamil", "bahasa-arab", "bahasa-iban", "est", "kmk", "kesusasteraan-cina", "kesusasteraan-tamil"}
 HUM = {"sejarah", "geografi", "ekonomi", "perniagaan", "prinsip-perakaunan", "pendidikan-moral", "pendidikan-islam", "tasawwur-islam"}
 
+def is_set(r):
+    """A real paper set: has a question paper, alone or in one file with its answers ("Kertas 1, 2 + Jawapan").
+    Not a set: answers only, Google Form quizzes, tips / notes rows that sit among the papers."""
+    return any(l["k"] == "paper" or (l["k"] == "ans" and re.match(r"^(?:Kertas|Paper|Soalan)\b", l["t"], re.I)) for l in r["links"])
+
 def trial_stats(slug):
     """Facts computed from the links themselves (so they are always true): latest year, sets, states, answer coverage, papers."""
     rows = [r for b in store[slug].get("percubaan", []) for r in b["rows"]]
+    rows = [r for r in rows if is_set(r)]
     yrs = sorted({r["year"] for r in rows if r["year"]}, reverse=True)
     if not yrs: return None
     y = yrs[0]
@@ -723,6 +776,101 @@ def topic_freq(slug, name):
             f'yang kata kuncinya paling banyak muncul di halaman itu, dan peratus ialah bahagian halaman soalan bagi bab tersebut. '
             f'Halaman muka depan, rumus dan jadual tidak dikira. Ini anggaran kekerapan dalam kertas percubaan, bukan ramalan soalan SPM.</p></section>')
 
+def cover(r):
+    """What a set contains, from its button labels: ({"1","2",..} papers, has answers, question pages or 0 if unknown)."""
+    ks = set(); pg = 0; unknown = False
+    for l in r["links"]:
+        m = re.match(r"^(?:Kertas|Paper)\s*[1-5](?:\s*(?:,|&|dan|\s)\s*(?:Kertas|Paper)?\s*[1-5]\b)*", l["t"], re.I)
+        if m and l["k"] in ("paper", "ans"):
+            ks.update(re.findall(r"[1-5]", m.group(0))); n = _pages(l["u"])
+            if n and l["k"] == "paper": pg += n
+            else: unknown = True          # not counted, or the file also holds the answers
+    return ks, any(l["k"] == "ans" for l in r["links"]), (0 if unknown else pg)
+
+def set_name(r, slug):
+    return strip_label((r["label"] or r["ctx"] or r["state"] or "Set").strip(" :"), slug, r["year"])
+
+def cell(rs, what):
+    """Table cell: number of sets, ticks = sets with answers; jumps to the first of them on the same page."""
+    if not rs: return "<td>–</td>"
+    a = sum(1 for r in rs if cover(r)[1])
+    return (f'<td><a href="#r-{E(rs[0]["rid"])}" title="{E(what)}: {len(rs)} set, {a} ada skema jawapan">{len(rs)} set'
+            f'{" ✓" + (str(a) if a != len(rs) else "") if a else ""}</a></td>')
+
+MATRIX_NOTE = "✓ = semua set ada skema jawapan; ✓2 = 2 set ada skema; tiada ✓ = skema belum ada; – = belum ada kertas dalam koleksi ini. Tekan sel untuk terus ke kertasnya."
+
+def state_index(slug, name):
+    """Subject page: state × year table (answers "is there a Johor 2025 paper, with answers?")."""
+    rows = [r for b in store[slug].get("percubaan", []) for r in b["rows"] if r["year"] and r["state"] and is_set(r)]
+    ys = sorted({r["year"] for r in rows}, reverse=True)[:5]
+    by = defaultdict(list)
+    for r in rows:
+        if r["year"] in ys: by[(r["state"], r["year"])].append(r)
+    sts = [s for s in STATES if any((s, y) in by for y in ys)]
+    if len(sts) < 3: return ""
+    tr = "".join(f'<tr><th scope="row">{E(s)}</th>' + "".join(cell(by.get((s, y)), f"Trial SPM {name} {s} {y}") for y in ys) + "</tr>" for s in sts)
+    return (f'<details class="mx" id="ikut-negeri"><summary>Trial SPM {E(name)} ikut negeri dan tahun <em>{len(sts)} negeri/institusi, {ys[-1]}–{ys[0]}</em></summary>'
+            f'<div class="tblw"><table class="cmp"><thead><tr><th>Negeri</th>{"".join(f"<th>{y}</th>" for y in ys)}</tr></thead><tbody>{tr}</tbody></table></div>'
+            f'<p class="muted">{MATRIX_NOTE}</p></details>')
+
+CORE = ["bm", "bi", "sejarah", "matematik", "addmath", "sains", "fizik", "kimia", "biologi", "pendidikan-islam", "pendidikan-moral", "prinsip-perakaunan", "ekonomi", "perniagaan", "geografi"]
+SHORT = {"bm": "BM", "bi": "BI", "matematik": "Maths", "addmath": "Add Maths", "pendidikan-islam": "P. Islam", "pendidikan-moral": "Moral", "prinsip-perakaunan": "Akaun"}
+
+def year_matrix(y, rows_by_subj):
+    """Year page: state × main subjects."""
+    subs = [(s_, rs) for c in CORE for s_, rs in rows_by_subj if s_[0] == c]
+    by = defaultdict(list)
+    for s_, rs in subs:
+        for r in rs:
+            if r["state"] and is_set(r): by[(r["state"], s_[0])].append(r)
+    sts = [s for s in STATES if any((s, x[0][0]) in by for x in subs)]
+    if len(sts) < 3 or len(subs) < 3: return ""
+    tr = "".join(f'<tr><th scope="row">{E(st)}</th>' + "".join(cell(by.get((st, s_[0])), f"Trial SPM {s_[1]} {st} {y}") for s_, _ in subs) + "</tr>" for st in sts)
+    return (f'<details class="mx" id="kelengkapan"><summary>Jadual kelengkapan Trial SPM {y}: negeri × subjek <em>{len(sts)} negeri/institusi, {len(subs)} subjek utama</em></summary>'
+            f'<div class="tblw"><table class="cmp"><thead><tr><th>Negeri</th>{"".join(f"<th>{E(SHORT.get(s_[0], s_[1]))}</th>" for s_, _ in subs)}</tr></thead><tbody>{tr}</tbody></table></div>'
+            f'<p class="muted">{MATRIX_NOTE}</p></details>')
+
+def state_report(y, st, rbs, all_rbs):
+    """State page: (short summary for the top, full completeness section). Everything is counted from the links."""
+    rbs = [(s_, [r for r in rs if is_set(r)]) for s_, rs in rbs]
+    rbs = [x for x in rbs if x[1]]
+    sets = [(s_, r) for s_, rs in rbs for r in rs]
+    n, a = len(sets), sum(1 for _, r in sets if cover(r)[1])
+    both = sum(1 for _, r in sets if {"1", "2"} <= cover(r)[0])
+    none = [(s_, r) for s_, r in sets if not cover(r)[1]]
+    li = [f"<li><b>{n}</b> set kertas percubaan SPM {y} {E(st)} untuk <b>{len(rbs)}</b> subjek; <b>{a}</b> set ada skema jawapan.</li>",
+          f"<li><b>{both}</b> set mempunyai Kertas 1 dan Kertas 2; selebihnya satu kertas sahaja atau subjek yang tidak menggunakan dua kertas.</li>"]
+    big = sorted(rbs, key=lambda x: -len(x[1]))
+    if len(big[0][1]) > 1:
+        li.append("<li><b>Paling banyak pilihan:</b> " + ", ".join(f'<a href="#{s_[0]}">{E(s_[1])}</a> ({len(rs)} set)' for s_, rs in big[:4] if len(rs) > 1) + ".</li>")
+    if none:
+        li.append("<li><b>Skema belum ada:</b> " + ", ".join(f'<a href="#r-{E(r["rid"])}">{E(s_[1])} — {E(set_name(r, s_[0]))}</a>' for s_, r in none[:6])
+                  + (f" dan {len(none) - 6} lagi" if len(none) > 6 else "") + ".</li>")
+    else:
+        li.append("<li><b>Skema:</b> setiap set di halaman ini ada pautan jawapan.</li>")
+    top = f'<section class="tldr" aria-label="Ringkasan"><h2>Ringkasan Trial SPM {y} {E(st)}</h2><ul>{"".join(li)}</ul></section>'
+    prev = Counter(s_[0] for s_ in subjects_live for b in store[s_[0]].get("percubaan", []) for r in b["rows"] if r["year"] == y - 1 and r["state"] == st)
+    tr = ""
+    for s_, rs in rbs:
+        c = [cover(r) for r in rs]
+        k = lambda x: sum(1 for z in c if x in z[0]) or "–"
+        pg = [z[2] for z in c if z[2]]
+        ans = sum(1 for z in c if z[1])
+        names = [set_name(r, s_[0]) for r in rs]
+        area = ", ".join(dict.fromkeys(re.sub(r"^" + re.escape(st) + r"\s+(?=[A-Z][a-z]{3})(?!Bahru)", "", x) for x in names))
+        tr += (f'<tr><th scope="row"><a href="#{s_[0]}">{E(s_[1])}</a></th><td>{len(rs)}</td><td>{k("1")}</td><td>{k("2")}</td><td>{k("3")}</td><td>{ans}/{len(rs)}</td>'
+               f'<td>{(str(min(pg)) + ("–" + str(max(pg)) if max(pg) != min(pg) else "")) if pg else "–"}</td><td>{prev.get(s_[0]) or "–"}</td><td class="l">{E(area)}</td></tr>')
+    here = {s_[0] for s_, _ in rbs}
+    miss = [s_ for s_, _ in all_rbs if s_[0] not in here]
+    ms = ""
+    if miss:
+        ms = (f"<p><b>Subjek yang belum ada kertas {E(st)} {y} di sini:</b> " + ", ".join(f'<a href="/spm/{s_[0]}/#percubaan">{E(s_[1])}</a>' for s_ in miss)
+              + f'. Kertas negeri lain untuk subjek ini ada di halaman subjek masing-masing. Ada kertas {E(st)}? <a href="/kongsi/">Kongsi di sini</a>.</p>')
+    full = (f'<section class="sec compare" id="kelengkapan"><h2>Kelengkapan kertas Trial SPM {y} {E(st)} ikut subjek</h2>'
+            f'<div class="tblw"><table class="cmp"><thead><tr><th>Subjek</th><th>Set</th><th>Kertas 1</th><th>Kertas 2</th><th>Kertas 3</th><th>Ada skema</th><th>Halaman soalan</th><th>Set {y - 1}</th><th class="l">Kawasan / set</th></tr></thead><tbody>{tr}</tbody></table></div>'
+            f'<p class="muted">Dikira terus daripada pautan di halaman ini. "Halaman soalan" ialah jumlah halaman Kertas 1–3 bagi satu set (tanpa skema); "–" bermaksud tiada atau belum dapat dikira.</p>{ms}</section>')
+    return top, full
+
 def paper_compare(slug, name):
     """Latest-year trial papers side by side: number of pages of each paper (from data/pagecount.json) and answer cover."""
     t = trial_stats(slug)
@@ -769,7 +917,7 @@ def summary_box(slug, name, en):
           f'<li><b>Skema jawapan:</b> {t["ans_y"]} daripada {n} set {y} ({pct}%) disertakan pautan jawapan.</li>']
     if t["papers"]:
         li.append('<li><b>Kertas tersedia:</b> ' + ", ".join(f'{k} ({v})' for k, v in sorted(t["papers"].items())) + f' — semua tahun {t["yrs"][-1]}–{y}.</li>')
-    li.append(f'<li><b>Jumlah:</b> {t["sets_all"]} set percubaan {E(name)} dari {len(t["yrs"])} tahun. Dikemas kini setiap minggu (terakhir {TODAY}).</li>')
+    li.append(f'<li><b>Jumlah:</b> {t["sets_all"]} set percubaan {E(name)} dari {len(t["yrs"])} tahun. Kertas baharu disemak kali terakhir {CHECKED}.</li>')
     return ('<section class="tldr" aria-label="Ringkasan"><h2>Ringkasan: Trial SPM %s %s</h2><ul>%s</ul></section>' % (E(name), y, "".join(li)))
 
 def study_guide(slug, name):
@@ -817,7 +965,7 @@ def subj_faq(slug):
                         + f", dan {t_['ans_y']} daripada set itu disertakan skema jawapan. Secara keseluruhan ada {t_['sets_all']} set dari tahun {t_['yrs'][-1]} hingga {t_['y']}."))
         faqs.append((f"Bilakah soalan percubaan SPM {t_['y'] + 1} {name} akan keluar?",
                      "Peperiksaan percubaan SPM biasanya diadakan oleh negeri dan sekolah sekitar Julai hingga September, dan kertas mula dikongsi selepas itu. "
-                     f"Halaman ini disemak setiap minggu dan kertas baharu ditambah sebaik sahaja ia dikongsi secara awam."))
+                     "Kertas baharu ditambah ke halaman ini selepas ia dikongsi secara awam."))
         faqs.append((f"Bagaimana cara terbaik menggunakan soalan percubaan {name}?",
                      "Mulakan dengan kertas tahun terkini, jawab dalam masa sebenar peperiksaan, semak dengan skema jawapan, "
                      "catat kesilapan ikut topik, kemudian cuba kertas dari negeri lain dan akhir sekali soalan sebenar SPM."))
@@ -841,6 +989,7 @@ for s in subjects_live:
             + (f' daripada {len(states)} negeri/institusi' if states else '')
             + '. Klik butang untuk buka fail terus. <span class="legend"><i class="c c-paper">Kertas</i><i class="c c-ans">Jawapan</i><i class="c c-quiz">Kuiz online</i><i class="c c-doc">Bahan</i></span></p>',
             summary_box(slug, name, en),
+            state_index(slug, name),
             f'<nav class="tabs" aria-label="Bahagian">{tabs}</nav>',
             '<div class="filters" data-filters><input type="search" placeholder="Tapis dalam halaman ini (cth: johor, bab 3, kertas 2)" aria-label="Tapis">']
     if yrs:
@@ -909,6 +1058,7 @@ def collection_body(y, rows_by_subj, state=None):
     return body
 
 def year_summary(y, rows_by_subj, st_count):
+    rows_by_subj = [(s_, [r for r in rs if is_set(r)]) for s_, rs in rows_by_subj]
     sets = sum(len(rs) for _, rs in rows_by_subj)
     ans = sum(1 for _, rs in rows_by_subj for r in rs if any(l["k"] == "ans" for l in r["links"]))
     big = sorted(rows_by_subj, key=lambda x: -len(x[1]))[:6]
@@ -916,7 +1066,7 @@ def year_summary(y, rows_by_subj, st_count):
     li = [f"<li><b>{sets}</b> set soalan percubaan SPM {y} untuk <b>{len(rows_by_subj)}</b> subjek; <b>{ans}</b> set ({round(100*ans/sets) if sets else 0}%) disertakan skema jawapan.</li>",
           "<li><b>Subjek paling lengkap:</b> " + ", ".join(f'<a href="/spm/{s_[0]}/">{E(s_[1])}</a> ({len(rs)})' for s_, rs in big) + ".</li>"]
     if tops: li.append("<li><b>Negeri/institusi paling banyak kertas:</b> " + ", ".join(E(x) for x, _ in tops) + ".</li>")
-    li.append(f"<li>Semua pautan dibuka terus (Google Drive), percuma tanpa daftar. Disemak setiap minggu — terakhir {TODAY}.</li>")
+    li.append(f"<li>Semua pautan dibuka terus (Google Drive), percuma tanpa daftar. Kertas baharu disemak kali terakhir {CHECKED}.</li>")
     return '<section class="tldr" aria-label="Ringkasan"><h2>Ringkasan Trial SPM %s</h2><ul>%s</ul></section>' % (y, "".join(li))
 
 for y in trial_years:
@@ -933,14 +1083,22 @@ for y in trial_years:
             if r["state"]: st_count[r["state"]] += len(r["links"])
     states_here = [(st, slugify(st), n) for st, n in sorted(st_count.items(), key=lambda x: -x[1]) if n >= 15]
     STATE_PAGES[y] = states_here
-    h1 = f"Soalan Percubaan SPM {y} (Trial SPM {y}) + Skema Jawapan Semua Subjek"
-    desc = f"Trial SPM {y}: {total} pautan kertas soalan percubaan SPM {y} + skema jawapan untuk {len(rows_by_subj)} subjek, ikut negeri (Johor, Selangor, Kedah, MRSM, SBP…). Buka terus, percuma."
+    many = len(rows_by_subj) >= 10          # "Semua Subjek" only when that is true; otherwise name the subjects
+    what = "Semua Subjek" if many else " & ".join(s_[1] for s_, _ in rows_by_subj[:3])
+    h1 = f"Soalan Percubaan SPM {y} (Trial SPM {y}) + Skema Jawapan {what}"
+    top_st = [x for x, _ in sorted(st_count.items(), key=lambda x: -x[1])[:5]]
+    desc = (f"Trial SPM {y}: {total} pautan kertas soalan percubaan SPM {y} + skema jawapan untuk {str(len(rows_by_subj)) + ' subjek' if many else what}"
+            + (f", ikut negeri ({', '.join(top_st)}{'…' if len(st_count) > 5 else ''})" if top_st else "") + ". Buka terus, percuma.")
     toc = "".join(f'<a href="#{s_[0]}">{E(s_[1])} <em>{sum(len(r["links"]) for r in rs)}</em></a>' for s_, rs in rows_by_subj)
     stl = "".join(f'<a href="{path}{sl}/">{E(st)} <em>{n}</em></a>' for st, sl, n in states_here)
+    _own = {st for st, _, _ in states_here}     # states with a few papers have no page of their own: jump to them on this page
+    stl += "".join(f'<a href="#r-{E(next(r["rid"] for _, rs in rows_by_subj for r in rs if r["state"] == st))}">{E(st)} <em>{n}</em></a>'
+                   for st, n in sorted(st_count.items(), key=lambda x: -x[1]) if st not in _own)
     body = [f"<h1>{E(h1)}</h1>",
             f'<p class="lead">Himpunan <strong>{total}</strong> pautan soalan percubaan (trial) SPM {y} untuk <strong>{len(rows_by_subj)}</strong> subjek'
             + (f' daripada <strong>{len(st_count)}</strong> negeri/institusi' if st_count else '') + f'. Dikemas kini {TODAY}.</p>',
             year_summary(y, rows_by_subj, st_count),
+            year_matrix(y, rows_by_subj),
             (f'<h2 class="mini">Ikut negeri</h2><nav class="tabs wrapw" aria-label="Negeri">{stl}</nav>' if stl else ""),
             f'<h2 class="mini">Ikut subjek</h2><nav class="tabs wrapw" aria-label="Subjek">{toc}</nav>',
             '<div class="filters" data-filters><input type="search" placeholder="Tapis (cth: kimia johor, kertas 2)" aria-label="Tapis">',
@@ -953,15 +1111,15 @@ for y in trial_years:
     faqs = [(f"Di mana boleh download soalan trial SPM {y}?",
              f"Halaman ini mengumpulkan {total} pautan soalan percubaan (trial) SPM {y} beserta skema jawapan untuk {len(rows_by_subj)} subjek. Klik butang Kertas 1, Kertas 2 atau Jawapan untuk membuka fail terus di Google Drive tanpa pendaftaran."),
             (f"Negeri mana yang ada soalan percubaan SPM {y}?",
-             (f"Antaranya {', '.join(st for st, _, _ in states_here[:10])}. Setiap negeri/institusi juga mempunyai halaman sendiri." if states_here else "Pautan ditambah apabila kertas dikongsi secara awam.")),
+             (f"Antaranya {', '.join(st for st, _, _ in states_here[:10])}. Negeri/institusi yang mempunyai cukup banyak kertas ada halaman sendiri." if states_here else "Pautan ditambah apabila kertas dikongsi secara awam.")),
             (f"Bilakah soalan percubaan SPM {y} dikeluarkan?",
-             "Peperiksaan percubaan SPM biasanya diadakan oleh jabatan pendidikan negeri, MRSM, SBP dan sekolah beberapa bulan sebelum SPM. Laman ini dikemas kini setiap minggu apabila kertas dan skema jawapan baharu dikongsi."),
+             "Peperiksaan percubaan SPM biasanya diadakan oleh jabatan pendidikan negeri, MRSM, SBP dan sekolah beberapa bulan sebelum SPM. Laman ini dikemas kini apabila kertas dan skema jawapan baharu dikongsi."),
             (f"Subjek apa yang ada untuk trial SPM {y}?", f"Terdapat {len(rows_by_subj)} subjek termasuk " + ", ".join(s_[1] for s_, _ in rows_by_subj[:12]) + ".")]
     body.append('<section class="sec faq"><h2>Soalan Lazim</h2>' + "".join(f'<details><summary>{E(q)}</summary><p>{E(a)}</p></details>' for q, a in faqs) + "</section>")
-    page(path, f"Soalan Percubaan SPM {y} + Skema Jawapan (Trial SPM {y}) Semua Subjek & Negeri", desc, "\n".join(body),
+    page(path, f"Soalan Percubaan SPM {y} + Skema Jawapan (Trial SPM {y}) {'Semua Subjek & Negeri' if many else what}", desc, "\n".join(body),
          crumbs=[("Utama", "/"), (f"Trial SPM {y}", path)],
          lds=[{"@context": "https://schema.org", "@type": "CollectionPage", "name": h1, "description": desc, "url": SITE_URL + path, "inLanguage": "ms-MY", "dateModified": TODAY}, faq_ld(faqs)],
-         keywords=f"soalan percubaan spm {y}, trial spm {y}, skema jawapan percubaan spm {y}, soalan trial spm {y} semua subjek, trial paper spm {y}")
+         keywords=f"soalan percubaan spm {y}, trial spm {y}, skema jawapan percubaan spm {y}, soalan trial spm {y}{' semua subjek' if many else ''}, trial paper spm {y}")
 
     # ---- one page per state for this year
     for st, sl, n in states_here:
@@ -972,12 +1130,15 @@ for y in trial_years:
         sh1 = f"Soalan Percubaan SPM {y} {st} (Trial SPM {st} {y}) + Skema Jawapan"
         sdesc = f"Trial SPM {y} {st}: {tot} pautan soalan percubaan SPM {y} {st} + skema jawapan untuk {len(rbs)} subjek — " + ", ".join(s_[1] for s_, _ in rbs[:6]) + "."
         others = "".join(f'<a href="{path}{sl2}/">{E(st2)}</a>' for st2, sl2, _ in states_here if sl2 != sl)
+        s_top, s_full = state_report(y, st, rbs, rows_by_subj)
         sb = [f"<h1>{E(sh1)}</h1>",
               f'<p class="lead"><strong>{tot}</strong> pautan kertas soalan percubaan SPM {y} keluaran <strong>{E(st)}</strong> untuk <strong>{len(rbs)}</strong> subjek, beserta skema jawapan. Dikemas kini {TODAY}.</p>',
+              s_top,
               f'<nav class="tabs wrapw" aria-label="Subjek">' + "".join(f'<a href="#{s_[0]}">{E(s_[1])}</a>' for s_, _ in rbs) + "</nav>",
               '<div class="filters" data-filters><input type="search" placeholder="Tapis (cth: kimia, kertas 2, jawapan)" aria-label="Tapis"><span class="fcount" data-fcount></span></div>',
               ad("top")]
         sb += collection_body(y, rbs, state=st)
+        sb.append(s_full)
         sb.append(f'<section class="sec"><h2>Negeri lain — Trial SPM {y}</h2><nav class="tabs wrapw">{others}</nav><p class="muted"><a href="{path}">← Semua negeri &amp; subjek Trial SPM {y}</a></p></section>')
         sb.append(ad("bottom"))
         sfaq = [(f"Ada skema jawapan untuk soalan percubaan SPM {y} {st}?",
@@ -1064,7 +1225,7 @@ if NEXT_YEAR not in trial_years:
             + "".join(f'<div class="row"><div class="rl">{E(a)}</div><div class="rc">{E(b)}</div></div>' for a, b in [
                 (f"Jan – Jun {ny}", f"Pembelajaran Tingkatan 5. Ulang kaji dengan trial SPM {cy} dan soalan sebenar SPM."),
                 (f"Jul – Sep {ny}", "Peperiksaan percubaan negeri, MRSM, SBP dan sekolah diadakan."),
-                (f"Ogos – Okt {ny}", f"Kertas soalan dan skema jawapan trial SPM {ny} mula dikongsi — ditambah ke halaman ini setiap minggu."),
+                (f"Ogos – Okt {ny}", f"Kertas soalan dan skema jawapan trial SPM {ny} mula dikongsi dan ditambah ke halaman ini."),
                 ("Selepas itu", f"Peperiksaan SPM {ny} (tarikh rasmi oleh Lembaga Peperiksaan, KPM)."),
             ]) + "</div></section>",
             f'<section class="sec"><h2>Ulang kaji sekarang: trial SPM {cy} ikut subjek</h2><div class="grid sm">{subj_cards}</div></section>',
@@ -1139,7 +1300,7 @@ home_faqs = [
 body = f"""
 <section class="hero">
   <h1>Trial SPM {trial_years[0]}: Soalan Percubaan SPM + Skema Jawapan Semua Subjek &amp; Negeri</h1>
-  <p class="lead">{E(SITE_TAGLINE)}. <strong>{TOTAL:,}</strong> pautan soalan percubaan, soalan sebenar, nota dan buku teks untuk <strong>{len(subjects_live)}</strong> subjek — klik terus, percuma, tiada pendaftaran. Dikemas kini setiap minggu ({TODAY}).</p>
+  <p class="lead">{E(SITE_TAGLINE)}. <strong>{TOTAL:,}</strong> pautan soalan percubaan, soalan sebenar, nota dan buku teks untuk <strong>{len(subjects_live)}</strong> subjek — klik terus, percuma, tiada pendaftaran. Kertas baharu disemak kali terakhir {CHECKED}.</p>
   <form class="bigsearch" action="/cari/" role="search"><input type="search" name="q" placeholder="Cari subjek, tahun, negeri… cth: sejarah 2025 kedah" aria-label="Cari"><button>Cari</button></form>
   <div class="quick">
     <a href="/soalan-percubaan-spm-{trial_years[0]}/">📝 Percubaan SPM {trial_years[0]}</a>
@@ -1153,7 +1314,7 @@ body = f"""
 <section class="sec"><h2>Trial SPM {trial_years[0]} ikut negeri</h2><nav class="tabs wrapw">{''.join(f'<a href="/soalan-percubaan-spm-{trial_years[0]}/{sl}/">{E(st)} <em>{n}</em></a>' for st, sl, n in STATE_PAGES[trial_years[0]])}</nav></section>
 <section id="subjek" class="sec"><h2>Pilih subjek</h2>{''.join(cards)}</section>
 {ad("incontent")}
-<section class="sec"><h2>Soalan percubaan ikut tahun</h2><div class="grid sm">{(f'<a class="card" href="/soalan-percubaan-spm-{NEXT_YEAR}/"><b>Trial SPM {NEXT_YEAR}</b><span>Akan datang — dapatkan notis →</span></a>' if NEXT_YEAR else '')}{''.join(f'<a class="card" href="/soalan-percubaan-spm-{y}/"><b>Trial SPM {y}</b><span>Semua subjek</span></a>' for y in trial_years)}</div></section>
+<section class="sec"><h2>Soalan percubaan ikut tahun</h2><div class="grid sm">{(f'<a class="card" href="/soalan-percubaan-spm-{NEXT_YEAR}/"><b>Trial SPM {NEXT_YEAR}</b><span>Akan datang — dapatkan notis →</span></a>' if NEXT_YEAR else '')}{''.join(f'<a class="card" href="/soalan-percubaan-spm-{y}/"><b>Trial SPM {y}</b><span>{len([1 for s_ in subjects_live if any(r["year"] == y for b in store[s_[0]].get("percubaan", []) for r in b["rows"])])} subjek</span></a>' for y in trial_years)}</div></section>
 <section class="sec"><h2>Panduan</h2><div class="grid sm"><a class="card" href="/panduan-trial-spm/"><b>Cara guna soalan trial SPM</b><span>Panduan lengkap →</span></a></div></section>
 <section class="sec"><h2>Info penting SPM</h2><div class="src">{''.join(
     '<div class="row"><div class="rl">%s</div><div class="rc">%s<a class="c c-doc" href="%s" target="_blank" rel="noopener">Halaman asal</a></div></div>' % (
@@ -1197,7 +1358,7 @@ open(os.path.join(OUT, "admin", "index.html"), "w", encoding="utf-8").write(_ah)
 # ---- print service: page counts (data/pagecount.json, made by scripts/pagecount.py) → /cetak.json  {rowId: [name, subject, [[label, pages, driveId], ...]]}
 CETAK = {}
 for a in adm_rows:
-    if a["t"] != "percubaan": continue
+    if a["t"] != "percubaan" and a["id"] not in MOVED: continue
     files = []
     for t_, u_, k_ in a["k"]:
         m_ = _did.search(u_) if k_ in ("paper", "ans") else None
@@ -1257,7 +1418,7 @@ SITEMAP.remove("/404.html")
 sm = ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">']
 for p_ in SITEMAP:
     pr = "1.0" if p_ == "/" else ("0.9" if "percubaan" in p_ else "0.8")
-    sm.append(f"<url><loc>{SITE_URL}{p_}</loc><lastmod>{TODAY}</lastmod><changefreq>weekly</changefreq><priority>{pr}</priority></url>")
+    sm.append(f"<url><loc>{SITE_URL}{p_}</loc><lastmod>{PAGE_DATES[p_][1]}</lastmod><changefreq>weekly</changefreq><priority>{pr}</priority></url>")
 sm.append("</urlset>")
 open(os.path.join(OUT, "sitemap.xml"), "w").write("\n".join(sm))
 if AD_CLIENT:
@@ -1275,14 +1436,15 @@ llms += ([f"- [Trial SPM {NEXT_YEAR}]({SITE_URL}/soalan-percubaan-spm-{NEXT_YEAR
 llms += [f"- [Panduan Trial SPM]({SITE_URL}/panduan-trial-spm/): apa itu trial SPM dan cara menggunakannya"]
 llms += ["", f"## Trial SPM {trial_years[0]} ikut negeri"]
 llms += [f"- [Soalan Percubaan SPM {trial_years[0]} {st}]({SITE_URL}/soalan-percubaan-spm-{trial_years[0]}/{sl}/): {n} pautan" for st, sl, n in STATE_PAGES[trial_years[0]]]
-_facts = ["", "## Fakta ringkas (dikira automatik setiap minggu)"]
+_facts = ["", "## Fakta ringkas (dikira automatik)"]
 for _y in trial_years[:3]:
     _rs = [r for s_ in subjects_live for b in store[s_[0]].get("percubaan", []) for r in b["rows"] if r["year"] == _y]
     if _rs:
+        _rs = [r for r in _rs if is_set(r)]
         _a = sum(1 for r in _rs if any(l["k"] == "ans" for l in r["links"]))
         _subj = len({s_[0] for s_ in subjects_live for b in store[s_[0]].get("percubaan", []) for r in b["rows"] if r["year"] == _y})
         _facts.append(f"- Trial SPM {_y}: {len(_rs)} set soalan percubaan untuk {_subj} subjek; {_a} set ada skema jawapan. Halaman: {SITE_URL}/soalan-percubaan-spm-{_y}/")
-_facts.append(f"- Dikemas kini setiap minggu; terakhir {TODAY}. Semua fail dibuka terus di Google Drive, percuma tanpa pendaftaran.")
+_facts.append(f"- Kertas baharu disemak kali terakhir {CHECKED_DAY}. Semua fail dibuka terus di Google Drive, percuma tanpa pendaftaran.")
 llms += _facts
 llms += ["", "## Subjek"]
 for s in subjects_live:
@@ -1291,6 +1453,7 @@ for s in subjects_live:
                 "; " + ", ".join(TYPES[t][0] for t in TYPES if store[s[0]].get(t)))
 open(os.path.join(OUT, "llms.txt"), "w").write("\n".join(llms) + "\n")
 
+json.dump(NEW_DATES, open(os.path.join(ROOT, "data", "page-dates.json"), "w"), indent=0, sort_keys=True)
 print(f"Built {len(SITEMAP)} pages, {TOTAL} links, {len(subjects_live)} subjects, years {trial_years}")
 for s in subjects_live:
     print(f"  {s[0]:20} {count_links(s[0]):5}  " + " ".join(f"{t}:{count_links(s[0], t)}" for t in TYPES if store[s[0]].get(t)))

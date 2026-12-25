@@ -57,7 +57,14 @@ def main():
     urls_file = os.path.join(DATA, "urls.txt")
     if not offline:
         print("1/4 Hub:", HUB)
-        fetch(HUB, os.path.join(RAW, "soalan-percubaan-spm.html"))
+        try:
+            fetch(HUB, os.path.join(RAW, "soalan-percubaan-spm.html"))
+        except Exception as e:
+            # e.g. the source refuses GitHub's servers. Say so in the run's annotations and publish what we already have;
+            # data/last-crawl.txt is NOT touched, so the site keeps showing the true date of the last check.
+            print(f"::error::Source could not be read ({type(e).__name__}: {e}). Site rebuilt from the last saved links.")
+            subprocess.run([sys.executable, os.path.join(HERE, "build.py")], check=True)
+            return
         urls = discover(open(os.path.join(RAW, "soalan-percubaan-spm.html"), encoding="utf-8", errors="ignore").read())
         old = set(open(urls_file).read().split()) if os.path.exists(urls_file) else set()
         new_pages = [u for u in urls if u not in old]
@@ -90,6 +97,8 @@ def main():
         print("    ⚠ More than 30% of links disappeared — the source site may have changed layout. Stopping (old site stays online).")
         if "--force" not in sys.argv: sys.exit(2)
 
+    if not offline:
+        open(os.path.join(DATA, "last-crawl.txt"), "w").write(datetime.date.today().isoformat() + "\n")
     print("4/4 Building site…")
     subprocess.run([sys.executable, os.path.join(HERE, "build.py")], check=True)
     ping_indexnow()

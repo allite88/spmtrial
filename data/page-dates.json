@@ -1,0 +1,734 @@
+{
+"/": [
+"b6b8f4747457",
+"2026-12-25"
+],
+"/404.html": [
+"e2934740b85c",
+"2026-12-25"
+],
+"/cari/": [
+"68eb6675e0e6",
+"2026-11-30"
+],
+"/cetak/": [
+"4a47cb44f549",
+"2026-11-30"
+],
+"/hubungi/": [
+"66a3e22c9c2d",
+"2026-11-30"
+],
+"/kongsi/": [
+"925cefaddc2b",
+"2026-11-30"
+],
+"/panduan-trial-spm/": [
+"95f1b637e61a",
+"2026-12-25"
+],
+"/privasi/": [
+"5a4f14b88b24",
+"2026-11-30"
+],
+"/soalan-percubaan-spm-2018/": [
+"bae5eb0de8d6",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2019/": [
+"f63ebdf67fea",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2019/johor/": [
+"97b9706b2cb2",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2019/kedah/": [
+"f8228580342b",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2019/kelantan/": [
+"1190403d3141",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2019/kuala-lumpur/": [
+"a92111ab3241",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2019/melaka/": [
+"e72ee43cc0e2",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2019/mrsm/": [
+"8f4e29e06e52",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2019/negeri-sembilan/": [
+"5946aca7dc65",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2019/pahang/": [
+"dcf731891b55",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2019/perak/": [
+"43d8a5bafc6c",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2019/perlis/": [
+"23c6f899ccfb",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2019/pulau-pinang/": [
+"2ccdf35da21a",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2019/sabah/": [
+"650e435ee84f",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2019/sarawak/": [
+"74d85a76cd0d",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2019/selangor/": [
+"78658d368016",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2019/terengganu/": [
+"1c562813b82c",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2020/": [
+"c87602ae498c",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2020/johor/": [
+"39a5e252e8e3",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2020/kedah/": [
+"fe88992c8ced",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2020/kelantan/": [
+"8e444dc9c8a9",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2020/melaka/": [
+"273709dd2417",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2020/mrsm/": [
+"4f2fae10d0cf",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2020/negeri-sembilan/": [
+"b424186cf9f6",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2020/pahang/": [
+"e9e0f2d1087c",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2020/perak/": [
+"d3de30877fb0",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2020/perlis/": [
+"06059e58c55d",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2020/pulau-pinang/": [
+"82b052e61d4f",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2020/sarawak/": [
+"827b49567a4b",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2020/selangor/": [
+"530295cdfd92",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2020/terengganu/": [
+"b764bd5f6732",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2021/": [
+"9cf677eee62a",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2021/johor/": [
+"80d0d2bf1d2c",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2021/kedah/": [
+"3d63fa219417",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2021/kelantan/": [
+"4294ff87a4d5",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2021/melaka/": [
+"5fdc80c67748",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2021/mrsm/": [
+"4a60b152fffa",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2021/negeri-sembilan/": [
+"0d461422f979",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2021/pahang/": [
+"f8315c27be36",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2021/perak/": [
+"f6b4939fc83c",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2021/perlis/": [
+"531cd43d8ab5",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2021/pulau-pinang/": [
+"2b238a8151e5",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2021/sabah/": [
+"96c289e4f9d6",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2021/sarawak/": [
+"b1d07be56a89",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2021/selangor/": [
+"176c79a17b25",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2021/terengganu/": [
+"a3a8a1e7a8d7",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2022/": [
+"51267ef5077e",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2022/johor/": [
+"2d6054a8ea91",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2022/kedah/": [
+"5431b819c14b",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2022/kelantan/": [
+"f390bba102a0",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2022/kuala-lumpur/": [
+"8115361232eb",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2022/melaka/": [
+"963709ed48f4",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2022/mrsm/": [
+"58166b04f5a1",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2022/negeri-sembilan/": [
+"df82b188e1ec",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2022/pahang/": [
+"6de214db756b",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2022/perak/": [
+"11e0ba7b3e37",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2022/perlis/": [
+"c70dfe6a4587",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2022/pulau-pinang/": [
+"ff373744b8a6",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2022/sabah/": [
+"7ddf9f845019",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2022/sarawak/": [
+"bb8fb27a94fe",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2022/sbp/": [
+"4c8cb485da51",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2022/selangor/": [
+"51820de44152",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2022/terengganu/": [
+"820d2dd1ea04",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2023/": [
+"43e351d99f04",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2023/johor/": [
+"60f209d71f74",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2023/kedah/": [
+"64a8f411ea34",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2023/kelantan/": [
+"5fb365acfa0e",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2023/melaka/": [
+"e6c212894072",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2023/mrsm/": [
+"e1e21a92745f",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2023/negeri-sembilan/": [
+"e3fe20b0c0c9",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2023/pahang/": [
+"882ad804f960",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2023/perak/": [
+"870fb1a23b6d",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2023/perlis/": [
+"b07305484d65",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2023/pulau-pinang/": [
+"5ee295d1f3df",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2023/putrajaya/": [
+"ca8c0b3d345b",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2023/sabah/": [
+"3e32e2269178",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2023/sarawak/": [
+"3ae2a6a089a2",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2023/selangor/": [
+"b5b5acb179ba",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2023/terengganu/": [
+"48979cb4f211",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2024/": [
+"e1fbafa9245b",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2024/johor/": [
+"9b354458516b",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2024/kedah/": [
+"0cf9837fd816",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2024/kelantan/": [
+"c85fefc9d757",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2024/kuala-lumpur/": [
+"434a16b0e5e3",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2024/melaka/": [
+"a0d2d1800d8b",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2024/mrsm/": [
+"10fad67e9b19",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2024/negeri-sembilan/": [
+"bc20770bea84",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2024/pahang/": [
+"9aa4a3711458",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2024/perak/": [
+"9598d94fa0af",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2024/perlis/": [
+"9684b2337700",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2024/pulau-pinang/": [
+"92c60b5ce57b",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2024/putrajaya/": [
+"f9a0e08db18b",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2024/sabah/": [
+"fc7fd69fe874",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2024/sarawak/": [
+"cbc4bccb4ddf",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2024/selangor/": [
+"f853e7c20da3",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2024/terengganu/": [
+"79c30cb65731",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2024/yik/": [
+"f42edff026db",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2025/": [
+"a23e66f70033",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2025/johor/": [
+"6b7bf5f191d9",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2025/kedah/": [
+"17332200a2f2",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2025/kelantan/": [
+"26b7694e1fca",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2025/kuala-lumpur/": [
+"0f19c486d4bb",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2025/melaka/": [
+"851bba76973a",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2025/mrsm/": [
+"7e419bd2bc68",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2025/negeri-sembilan/": [
+"3fdcc36ecdd8",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2025/pahang/": [
+"e46df3944434",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2025/perak/": [
+"32b8e40d21c7",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2025/perlis/": [
+"701f5f7e5ee9",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2025/pulau-pinang/": [
+"628373fbc5c0",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2025/putrajaya/": [
+"036c0a47f5c3",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2025/sabah/": [
+"ff9e1ebead8e",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2025/sarawak/": [
+"b4fc813e28de",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2025/selangor/": [
+"5f2e430d2fad",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2025/terengganu/": [
+"d529f929270b",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2026/": [
+"c1cc7193bcd2",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2026/johor/": [
+"f18c6d2f5b79",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2026/kedah/": [
+"7505d84a7aa5",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2026/kelantan/": [
+"71cc0f01e667",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2026/kuala-lumpur/": [
+"442e9b3c1a97",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2026/melaka/": [
+"7efe969b7cef",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2026/mrsm/": [
+"4f39d9d69d25",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2026/negeri-sembilan/": [
+"8da504b8686d",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2026/pahang/": [
+"99f9db8e8871",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2026/perak/": [
+"4544eb44ed56",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2026/perlis/": [
+"0289b282e0bf",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2026/pulau-pinang/": [
+"050ff9b97276",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2026/putrajaya/": [
+"b5beb00a057b",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2026/sabah/": [
+"78fed97a25a2",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2026/sarawak/": [
+"c1c3fa81403e",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2026/sbp/": [
+"441ed8cf637f",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2026/selangor/": [
+"59ae66e9abf5",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2026/terengganu/": [
+"c80a1a21e4bc",
+"2026-12-25"
+],
+"/soalan-percubaan-spm-2027/": [
+"82688c43285e",
+"2026-12-25"
+],
+"/soalan-sebenar-spm/": [
+"eb8ebcb5904e",
+"2026-12-25"
+],
+"/spm/adab-balaghah/": [
+"3e7bcc02dffa",
+"2026-12-25"
+],
+"/spm/addmath/": [
+"460d33ae3872",
+"2026-12-25"
+],
+"/spm/al-syariah/": [
+"c4387886fb09",
+"2026-12-25"
+],
+"/spm/asas-kelestarian/": [
+"a05967ba26f6",
+"2026-12-25"
+],
+"/spm/bahasa-arab/": [
+"31afe7c30358",
+"2026-12-25"
+],
+"/spm/bahasa-cina/": [
+"63c12211adfe",
+"2026-12-25"
+],
+"/spm/bahasa-iban/": [
+"3d0aba8d9949",
+"2026-12-25"
+],
+"/spm/bahasa-tamil/": [
+"3ad9c860d0c0",
+"2026-12-25"
+],
+"/spm/bi/": [
+"072fdec2d00b",
+"2026-12-25"
+],
+"/spm/biologi/": [
+"0264439f824c",
+"2026-12-25"
+],
+"/spm/bm/": [
+"7f3d9251f23b",
+"2026-12-25"
+],
+"/spm/ekonomi/": [
+"882f166ba553",
+"2026-12-25"
+],
+"/spm/est/": [
+"2180e2fbad92",
+"2026-12-25"
+],
+"/spm/fizik/": [
+"a7145f4992c0",
+"2026-12-25"
+],
+"/spm/geografi/": [
+"608a48975ee4",
+"2026-12-25"
+],
+"/spm/gkt/": [
+"14f133cde66c",
+"2026-12-25"
+],
+"/spm/kesusasteraan-cina/": [
+"714197d877e4",
+"2026-12-25"
+],
+"/spm/kesusasteraan-tamil/": [
+"f669aeff2d6b",
+"2026-12-25"
+],
+"/spm/kimia/": [
+"ac6f896b3156",
+"2026-12-25"
+],
+"/spm/kmk/": [
+"138c265fece6",
+"2026-12-25"
+],
+"/spm/lam/": [
+"6e9c6407adf2",
+"2026-12-25"
+],
+"/spm/manahij/": [
+"a1e9ed2a40e9",
+"2026-12-25"
+],
+"/spm/matematik/": [
+"62888c70504e",
+"2026-12-25"
+],
+"/spm/pendidikan-islam/": [
+"f9d67a277b87",
+"2026-12-25"
+],
+"/spm/pendidikan-moral/": [
+"294f279a7699",
+"2026-12-25"
+],
+"/spm/perniagaan/": [
+"5de06ebc661c",
+"2026-12-25"
+],
+"/spm/pertanian/": [
+"6fbf90d79758",
+"2026-12-25"
+],
+"/spm/pqs/": [
+"b63d316875d7",
+"2026-12-25"
+],
+"/spm/prinsip-perakaunan/": [
+"6dda0bc7575e",
+"2026-12-25"
+],
+"/spm/psi/": [
+"81ae0a1acab1",
+"2026-12-25"
+],
+"/spm/psv/": [
+"a5cc53b0a5e9",
+"2026-12-25"
+],
+"/spm/reka-cipta/": [
+"9cdab0a9a059",
+"2026-12-25"
+],
+"/spm/sains-komputer/": [
+"3db2d2c8a104",
+"2026-12-25"
+],
+"/spm/sains-sukan/": [
+"d51d1db84b08",
+"2026-12-25"
+],
+"/spm/sains-tambahan/": [
+"cbbb10c0a0fc",
+"2026-12-25"
+],
+"/spm/sains/": [
+"a990966c7d4f",
+"2026-12-25"
+],
+"/spm/sejarah/": [
+"d59ce4b45fc3",
+"2026-12-25"
+],
+"/spm/srt/": [
+"f4b630895034",
+"2026-12-25"
+],
+"/spm/tasawwur-islam/": [
+"7c4173cfa18a",
+"2026-12-25"
+],
+"/spm/usul-al-din/": [
+"417dd862b8bc",
+"2026-12-25"
+],
+"/tentang/": [
+"c83ab8217f50",
+"2026-11-30"
+]
+}
