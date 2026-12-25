@@ -212,20 +212,43 @@ def make_rid(subj, typ, g, year):
     _rid_seen[h] += 1
     return h if _rid_seen[h] == 1 else "%s-%d" % (h, _rid_seen[h])
 
+DEAD = json.loads(_read("dead-links.json") or "{}")   # Drive files deleted by their owners (scripts/deadlinks.py): not shown
+def load_quiz_ids():
+    """Row ids that have an Allite quiz: such a row stays on the page even when its paper files are gone."""
+    try:
+        import urllib.request
+        req = urllib.request.Request(CFG.get("site_url", "").rstrip("/") + "/quiz-links.json", headers={"User-Agent": "Mozilla/5.0 (compatible; spmtrial-build/1.0; +https://spmtrial.com)"})
+        ids = sorted(json.loads(urllib.request.urlopen(req, timeout=20).read().decode("utf-8")))
+        if ids: json.dump(ids, open(os.path.join(ROOT, "data", "quiz-ids.json"), "w"), indent=0)
+        return set(ids)
+    except Exception as e:
+        print("  quiz ids: could not fetch (%s) — using saved list" % e)
+        return set(json.loads(_read("quiz-ids.json") or "[]"))
+QUIZ_IDS = load_quiz_ids() if DEAD else set()
+DEAD_YEAR = Counter()   # (subject, year) -> number of deleted files left out
+_deadid = re.compile(r"/file/d/([\w-]+)")
+
 MOVED = set()   # real papers taken out of the trial lists; they keep their print button
 
 def add_rows(subj, typ, src_url, src_title, groups, multi=False):
     rows = []
     for g in groups:
-        links = []
+        links = []; gone = 0
         for l in g["links"]:
             u = clean_url(l["u"])
             if u in seen[subj]: continue
             seen[subj].add(u)
+            m = _deadid.search(u)
+            if m and m.group(1) in DEAD: gone += 1; continue
             links.append({"t": link_label(l["t"], u), "u": u, "k": link_kind(l["t"] or g["label"], u)})
-        if not links: continue
         year = find_year(g["label"], g["ctx"], g["h3"], g["h2"]) if typ in ("percubaan", "sebenar", "amali") else None
-        rows.append({"rid": make_rid(subj, typ, g, year), "src": src_url, "typ": typ, "subj": subj,
+        if gone and typ == "percubaan": DEAD_YEAR[(subj, year)] += gone
+        if not links:
+            if not gone: continue
+            rid = make_rid(subj, typ, g, year)         # also keeps the numbering of same-named rows stable
+            if rid not in QUIZ_IDS: continue
+        else: rid = make_rid(subj, typ, g, year)
+        rows.append({"rid": rid, "src": src_url, "typ": typ, "subj": subj,
                      "h2": g["h2"], "h3": g["h3"], "ctx": g["ctx"], "label": g["label"], "year": year,
                      "state": (find_state(g["label"]) or find_state(g["ctx"])) if typ in ("percubaan", "amali") else None,
                      "links": links})
@@ -653,6 +676,8 @@ def render_by_year(blocks, subj, typ):
                 out.append('<h4 class="sub">%s</h4>' % E(r["ctx"])); last = r["ctx"]
             out.append(row_html(r, subj, year_ctx=y or None))
             if i == 0 and ri == 11 and len(rows) > 16: out.append(ad("infeed"))
+        if DEAD_YEAR[(subj, y)] and typ == "percubaan":
+            out.append(f'<p class="srcl muted">{DEAD_YEAR[(subj, y)]} fail tahun ini tidak dipaparkan kerana telah dipadam oleh pemilik asalnya. Ada salinannya? <a href="/kongsi/">Kongsi di sini</a>.</p>')
         out.append("</div></details>")
         if i == 0 and len(years) > 1: out.append(ad("incontent"))
     srcs = OrderedDict((b["src"], 1) for b in blocks)
@@ -1032,7 +1057,7 @@ for s in subjects_live:
            faq_ld(faqs)]
     kw = f"soalan percubaan spm {name.lower()}, {name.lower()} spm, skema jawapan {name.lower()}, trial spm {en.lower()}, nota {name.lower()} tingkatan 4, nota {name.lower()} tingkatan 5, buku teks {name.lower()}"
     page(path, (f"Soalan Percubaan SPM {yrs[0]} {name} + Skema Jawapan (Trial SPM {en})" if yrs else f"{name} SPM — Nota, Buku Teks & Latihan | {SITE_NAME}"),
-         desc, "\n".join(body), crumbs=[("Utama", "/"), ("Subjek", "/#subjek"), (name, path)], lds=lds, keywords=kw)
+         desc, "\n".join(body), crumbs=[("Utama", "/"), ("Subjek", "/#subjek"), (name, path)], lds=lds, keywords=kw, noindex=total == 0)   # nothing to open: not for Google
     # search index
     for t in store[slug]:
         for b in store[slug][t]:
