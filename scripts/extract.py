@@ -2,13 +2,17 @@ import sys,json,re,os,html
 from html.parser import HTMLParser
 from urllib.parse import urlparse
 S=sys.argv[1]; OUT=sys.argv[2]; URLS=sys.argv[3]
+def fixurl(u):
+    """The source sometimes has a badly typed link ("%20https:/drive…%20", or wrapped in href.li): repair it."""
+    u=re.sub(r"^(?:%20|\s)+|(?:%20|\s)+$","",u); u=re.sub(r"^https?://href\.li/\?","",u)
+    return re.sub(r"^(https?):/(?!/)",r"\1://",u)
 class P(HTMLParser):
     def __init__(s):
         super().__init__(); s.ev=[]; s.inh=None; s.ina=None; s.buf=""; s.abuf=""
     def handle_starttag(s,t,a):
         a=dict(a)
         if t in("h1","h2","h3","h4"): s.flush(); s.inh=t; s.buf=""
-        elif t=="a": s.flush(); s.ina=a.get("href") or ""; s.abuf=""
+        elif t=="a": s.flush(); s.ina=fixurl(a.get("href") or ""); s.abuf=""
         elif t in("p","li","br","div","td","tr","span") and t!="span": s.flush()
     def handle_endtag(s,t):
         if t==s.inh: s.ev.append(("h",t,re.sub(r"\s+"," ",html.unescape(s.buf)).strip())); s.inh=None; s.buf=""

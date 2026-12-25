@@ -40,10 +40,11 @@ def main():
             slug = subject(q); y = re.search(r"spm-(\d{4})/", u)[1]; state = txt(re.search(r'<li aria-current="page">(.*?)</li>', h)[1])
             m = re.search(r'<details class="yr" id="%s".*?</details>' % re.escape(slug), h, re.S)
             rs = rows(m[0]) if m else []; sets = [x for x in rs if x["paper"]]
-            bad = [x["id"] for x in rs if x["y"] != y or x["s"] != state or not any(z[0] == slug and z[2] == int(y) and z[1] == "percubaan" for z in byid.get(re.sub(r"-\d+$", "", x["id"][2:]), []))]
+            bad = [x["id"] for x in rs if x["y"] != y or x["s"] != state or x["btn"] and not any(z[0] == slug and z[2] == int(y) and z[1] == "percubaan" for z in byid.get(re.sub(r"-\d+$", "", x["id"][2:]), []))]
             full = [x for x in sets if x["ans"]]
             if bad: st, gap = "错误匹配", "行与题目不一致: " + ",".join(bad)
             elif full: st = "正确匹配"
+            elif rs and not any(x["btn"] for x in rs): st, gap = ("明确缺卷" if "telah dipadam oleh pemiliknya" in m[0] else "缺卷但页面未说明"), "文件已被原主人删除"
             elif rs: st, gap = "部分匹配", "有卷，缺答案" if sets else "只有答案，缺试卷"
             else:
                 sec = re.search(r'Belum ada.*', txt(h)); nm = S[slug][0] if slug else ""
@@ -51,7 +52,7 @@ def main():
             if rs:
                 actual = u + "#" + (full or sets or rs)[0]["id"]; ids = " ".join(x["id"][2:] for x in (sets or rs))
                 ev = f"{len(sets)} 套，{len(full)} 套有答案: " + "; ".join(x["name"] + " [" + ", ".join(x["btn"]) + "]" for x in rs)[:600]
-            want = {re.sub(r"-\d+$", "", x["id"][2:]) for x in (full or rs)}; got = set(sr["ids"]); ok = (want <= got if want else True) and sr["sub"] == slug
+            want = {re.sub(r"-\d+$", "", x["id"][2:]) for x in (full or rs) if x["btn"]}; got = set(sr["ids"]); ok = (want <= got if want else True) and sr["sub"] == slug
             # a miss is fine only when the search says so; what it shows instead must never look like a hit
             other = [i for i in got if not any(z[0] == slug for z in byid[i])]
             honest = bool(sr["note"]) if sr["miss"] else all(any(z[0] == slug and z[2] in (int(y), 0) for z in byid[i]) for i in got)

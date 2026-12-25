@@ -251,7 +251,7 @@ def add_rows(subj, typ, src_url, src_title, groups, multi=False):
         rows.append({"rid": rid, "src": src_url, "typ": typ, "subj": subj,
                      "h2": g["h2"], "h3": g["h3"], "ctx": g["ctx"], "label": g["label"], "year": year,
                      "state": (find_state(g["label"]) or find_state(g["ctx"])) if typ in ("percubaan", "amali") else None,
-                     "links": links})
+                     "links": links, "gone": gone})
     # real SPM / SPM Ulangan papers listed on a trial page belong with the real papers (row ids stay as they were)
     if typ == "percubaan":
         real = [r for r in rows if re.search(r"soalan (?:peperiksaan )?sebenar|\bspmu\b|spm ulangan", " ".join([r["h3"], r["ctx"], r["label"]]), re.I)]
@@ -597,7 +597,10 @@ def layout(r):
 def links_html(r):
     lay = layout(r)
     if lay[0] == "inline":
-        return '<div class="rc">%s</div>' % chips(lay[1])
+        lost = ""
+        if r.get("gone") and not any(l["k"] == "paper" for l in r["links"]):
+            lost = '<span class="lost">%s telah dipadam oleh pemiliknya</span>' % ("Kertas soalan" if r["links"] else "Fail")
+        return '<div class="rc">%s%s</div>' % (chips(lay[1]), lost)
     if lay[0] == "grid":
         return '<div class="rc rc-grid">%s</div>' % chips(lay[1])
     rows = "".join('<div class="ch"><div class="chn"><b>%s</b>%s</div><div class="chl">%s</div></div>' % (
@@ -1193,7 +1196,8 @@ for y in trial_years:
         rbs = [x for x in rbs if x[1]]
         tot = sum(len(r["links"]) for _, rs in rbs for r in rs)
         sh1 = f"Soalan Percubaan SPM {y} {st} (Trial SPM {st} {y}) + Skema Jawapan"
-        sdesc = f"Trial SPM {y} {st}: {tot} pautan soalan percubaan SPM {y} {st} + skema jawapan untuk {len(rbs)} subjek — " + ", ".join(s_[1] for s_, _ in rbs[:6]) + "."
+        has = [s_ for s_, rs in rbs if any(r["links"] for r in rs)]   # subjects whose files still exist
+        sdesc = f"Trial SPM {y} {st}: {tot} pautan soalan percubaan SPM {y} {st} + skema jawapan untuk {len(has)} subjek — " + ", ".join(s_[1] for s_ in has[:6]) + "."
         others = "".join(f'<a href="{path}{sl2}/">{E(st2)}</a>' for st2, sl2, _ in states_here if sl2 != sl)
         s_top, s_full = state_report(y, st, rbs, rows_by_subj)
         sb = [f"<h1>{E(sh1)}</h1>",
@@ -1243,7 +1247,7 @@ page(path, f"Soalan Sebenar SPM Tahun Lepas + Jawapan Semua Subjek | {SITE_NAME}
 
 # ---- search page + index
 os.makedirs(os.path.join(OUT, "cari"), exist_ok=True)
-json.dump({"s": {s[0]: [s[1], s[2]] for s in subjects_live}, "t": {k: v[0] for k, v in TYPES.items()}, "r": search_index},
+json.dump({"s": {s[0]: [s[1], s[2]] for s in subjects_live}, "t": {k: v[0] for k, v in TYPES.items()}, "r": [r for r in search_index if any(r[5][1:])]},
           open(os.path.join(OUT, "cari", "index.json"), "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
 page("/cari/", f"Cari Bahan SPM — Soalan Percubaan, Nota, Buku Teks | {SITE_NAME}",
      f"Cari antara {TOTAL} pautan bahan SPM ikut subjek, tahun, negeri dan jenis bahan.",

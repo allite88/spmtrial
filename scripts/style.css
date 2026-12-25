@@ -200,3 +200,5 @@ body:has(#ctbar){padding-bottom:64px}
 /* room kept for the support / ad / community boxes, so the page does not jump when they load */
 .promo{min-height:262px}@media (max-width:1000px){.promo{min-height:430px}}@media (max-width:640px){.promo{min-height:425px}}
 @media (max-width:640px){.cmx-i{flex-wrap:wrap}.cmx-i>span:first-child{flex:1 1 100%}.cmx .cmx-bs{flex:0 1 auto}#q{flex:1 1 100%}.bigsearch:has(#q){flex-wrap:wrap}}
+
+.lost{font-size:.82rem;color:var(--mut);align-self:center}
