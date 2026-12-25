@@ -213,6 +213,7 @@ def make_rid(subj, typ, g, year):
     return h if _rid_seen[h] == 1 else "%s-%d" % (h, _rid_seen[h])
 
 DEAD = json.loads(_read("dead-links.json") or "{}")   # Drive files deleted by their owners (scripts/deadlinks.py): not shown
+FIXES = json.loads(_read("label-fixes.json") or "{}")   # Drive id -> right button name (None: leave out), for files whose name on the source page is wrong
 def load_quiz_ids():
     """Row ids that have an Allite quiz: such a row stays on the page even when its paper files are gone."""
     try:
@@ -233,14 +234,19 @@ MOVED = set()   # real papers taken out of the trial lists; they keep their prin
 def add_rows(subj, typ, src_url, src_title, groups, multi=False):
     rows = []
     for g in groups:
-        links = []; gone = 0
+        links = []; gone = 0; fixed = False
         for l in g["links"]:
             u = clean_url(l["u"])
             if u in seen[subj]: continue
             seen[subj].add(u)
             m = _deadid.search(u)
             if m and m.group(1) in DEAD: gone += 1; continue
+            fx = FIXES.get(m.group(1)) if m else None
+            if fx:
+                if fx["t"] is None: continue               # wrong file for this row
+                fixed = True; l = dict(l, t=fx["t"])
             links.append({"t": link_label(l["t"], u), "u": u, "k": link_kind(l["t"] or g["label"], u)})
+        if fixed: links.sort(key=lambda x: (x["t"].startswith("Ralat"), (re.findall(r"[1-5]", x["t"]) or ["9"])[-1], x["k"] == "ans"))   # Kertas 1, Jawapan K1, Kertas 2, Jawapan K2
         year = find_year(g["label"], g["ctx"], g["h3"], g["h2"]) if typ in ("percubaan", "sebenar", "amali") else None
         if gone and typ == "percubaan": DEAD_YEAR[(subj, year)] += gone
         if not links:
