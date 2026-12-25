@@ -213,6 +213,7 @@ def make_rid(subj, typ, g, year):
     return h if _rid_seen[h] == 1 else "%s-%d" % (h, _rid_seen[h])
 
 DEAD = json.loads(_read("dead-links.json") or "{}")   # Drive files deleted by their owners (scripts/deadlinks.py): not shown
+YEAR_FIX = {"4d09631c80": 2023}   # BM Johor Tangkak: listed under 2024, all four covers say 2023
 FIXES = json.loads(_read("label-fixes.json") or "{}")   # Drive id -> right button name (None: leave out), for files whose name on the source page is wrong
 def load_quiz_ids():
     """Row ids that have an Allite quiz: such a row stays on the page even when its paper files are gone."""
@@ -254,6 +255,9 @@ def add_rows(subj, typ, src_url, src_title, groups, multi=False):
             rid = make_rid(subj, typ, g, year)         # also keeps the numbering of same-named rows stable
             if rid not in QUIZ_IDS: continue
         else: rid = make_rid(subj, typ, g, year)
+        if rid in YEAR_FIX:                                # every file of the set shows another year on its cover; the row id stays
+            g = dict(g, label=g["label"].replace(str(year), str(YEAR_FIX[rid])), h3=g["h3"].replace(str(year), str(YEAR_FIX[rid])), ctx=g["ctx"].replace(str(year), str(YEAR_FIX[rid])))
+            year = YEAR_FIX[rid]
         rows.append({"rid": rid, "src": src_url, "typ": typ, "subj": subj,
                      "h2": g["h2"], "h3": g["h3"], "ctx": g["ctx"], "label": g["label"], "year": year,
                      "state": (find_state(g["label"]) or find_state(g["ctx"])) if typ in ("percubaan", "amali") else None,
