@@ -19,9 +19,9 @@ python3 scripts/update.py
 python3 scripts/pagecount.py | tail -1 || true
 python3 scripts/deadlinks.py --recent
 python3 scripts/build.py | grep '^Built'
-python3 scripts/audit.py --local --out /tmp/spmtrial-audit.csv | tee /tmp/spmtrial-audit.txt
+python3 scripts/audit.py --local --extra data/published-pages.txt --out /tmp/spmtrial-audit.csv | tee /tmp/spmtrial-audit.txt
 grep -q '; 0 with problems' /tmp/spmtrial-audit.txt && grep -q 'broken internal links: \[\]' /tmp/spmtrial-audit.txt || { echo "page problems: nothing published"; exit 1; }
-git add data/pages.json data/urls.txt data/pagecount.json data/page-dates.json data/last-crawl.txt data/dead-links.json data/quiz-ids.json data/changes-*.txt
+git add data/pages.json data/urls.txt data/pagecount.json data/page-dates.json data/last-crawl.txt data/dead-links.json data/quiz-ids.json data/published-pages.txt data/changes-*.txt
 git diff --cached --quiet || git commit -qm "Weekly update $(date +%F)"
 git push -q "$REMOTE" main
 echo "=== $(date '+%F %T') published"

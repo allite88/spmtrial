@@ -1098,6 +1098,7 @@ for s in subjects_live:
                                      r["rid"], r["state"] or ""])
 
 # ---- year pages + state pages
+PUBLISHED = set(_read("published-pages.txt").split())   # addresses that have been online: a page never disappears just because it lost some links
 def slugify(x): return re.sub(r"[^a-z0-9]+", "-", x.lower()).strip("-")
 STATE_PAGES = defaultdict(list)   # year -> [(state, slug, n)]
 
@@ -1145,7 +1146,7 @@ for y in trial_years:
     for _, rs in rows_by_subj:
         for r in rs:
             if r["state"]: st_count[r["state"]] += len(r["links"])
-    states_here = [(st, slugify(st), n) for st, n in sorted(st_count.items(), key=lambda x: -x[1]) if n >= 15]
+    states_here = [(st, slugify(st), n) for st, n in sorted(st_count.items(), key=lambda x: -x[1]) if n >= 15 or f"{path}{slugify(st)}/" in PUBLISHED]
     STATE_PAGES[y] = states_here
     many = len(rows_by_subj) >= 10          # "Semua Subjek" only when that is true; otherwise name the subjects
     what = "Semua Subjek" if many else " & ".join(s_[1] for s_, _ in rows_by_subj[:3])
@@ -1524,6 +1525,7 @@ for s in subjects_live:
 open(os.path.join(OUT, "llms.txt"), "w").write("\n".join(llms) + "\n")
 
 json.dump(NEW_DATES, open(os.path.join(ROOT, "data", "page-dates.json"), "w"), indent=0, sort_keys=True)
+open(os.path.join(_ROOT, "data", "published-pages.txt"), "w", encoding="utf-8").write("\n".join(sorted(PUBLISHED | {p_ for p_ in NEW_DATES if p_.endswith("/")})) + "\n")
 print(f"Built {len(SITEMAP)} pages, {TOTAL} links, {len(subjects_live)} subjects, years {trial_years}")
 for s in subjects_live:
     print(f"  {s[0]:20} {count_links(s[0]):5}  " + " ".join(f"{t}:{count_links(s[0], t)}" for t in TYPES if store[s[0]].get(t)))
