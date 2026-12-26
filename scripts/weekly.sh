@@ -1,6 +1,5 @@
 #!/bin/bash
-# Weekly update, run on the owner's Mac (the source does not answer GitHub's servers).
-# launchd starts it every Monday; it can also be run by hand:  bash scripts/weekly.sh
+# Update by hand:  bash scripts/weekly.sh   (nothing starts it automatically; the scheduled job on the owner's Mac was removed at their request)
 # Steps: get the latest code -> read new papers -> count PDF pages -> leave out deleted files -> rebuild -> check every page -> publish.
 # Nothing is published when a step fails or a page has a problem.
 set -euo pipefail
