@@ -1,6 +1,7 @@
 /
 /cari/
 /cetak/
+/en/
 /hubungi/
 /kongsi/
 /panduan-trial-spm/
@@ -179,3 +180,4 @@
 /spm/tasawwur-islam/
 /spm/usul-al-din/
 /tentang/
+/zh/

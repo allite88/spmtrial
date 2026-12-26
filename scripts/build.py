@@ -388,13 +388,41 @@ def place_promo(path, body):
     j += len("</details>")
     return body[:j] + "\n" + PROMO + body[j:]
 
+ALT_LANG = [("ms", "/"), ("zh-Hans", "/zh/"), ("en", "/en/"), ("x-default", "/")]   # home page in each language (pages_lang.py)
+LANG_UI = {
+    "/zh/": {"lang": "zh-Hans", "og": "zh_CN", "skip": "跳到内容", "ph": "搜索试卷，例如 kimia 2026 johor", "nav": ("科目", "预考卷", "历年真题"),
+             "foot": "公开分享的 SPM 试卷链接目录。文件由原主人存放，我们只整理链接。试卷版权属于作者、学校或教育局。", "upd": "更新日期",
+             "links": (("/", "首页（马来文）"), ("/cari/", "搜索"), ("/cetak/", "打印服务"), ("/hubungi/", "联系我们"), ("/privasi/", "隐私政策"), ("/en/", "English"))},
+    "/en/": {"lang": "en", "og": "en_US", "skip": "Skip to content", "ph": "Search, e.g. kimia 2026 johor", "nav": ("Subjects", "Trials", "Past-year papers"),
+             "foot": "A directory of publicly shared SPM paper links. Files are hosted by their owners; we only organise the links. Copyright belongs to the authors, schools or education departments.", "upd": "Updated",
+             "links": (("/", "Home (Malay)"), ("/cari/", "Search"), ("/cetak/", "Print service"), ("/hubungi/", "Contact"), ("/privasi/", "Privacy policy"), ("/zh/", "中文"))},
+}
+
+def localize(path, doc):
+    """Menu, search box and footer of a /zh/ or /en/ page in its own language."""
+    u = LANG_UI[path]
+    def one(pat, new):
+        nonlocal doc
+        doc, k = re.subn(pat, lambda m: new, doc, count=1, flags=re.S)
+        if k != 1: raise SystemExit(f"localize {path}: pattern not found: {pat}")
+    one('<html lang="ms">', f'<html lang="{u["lang"]}">')
+    one('content="ms_MY"', f'content="{u["og"]}"')
+    one("Langkau ke kandungan", u["skip"])
+    one(r'placeholder="[^"]*" aria-label="Cari bahan SPM"', f'placeholder="{E(u["ph"])}" aria-label="{E(u["ph"])}"')
+    y = trial_years[0]
+    one(r'<nav class="topnav".*?</nav>', f'<nav class="topnav"><a href="/#subjek">{u["nav"][0]}</a><a href="/soalan-percubaan-spm-{y}/">{u["nav"][1]} {y}</a><a href="/soalan-sebenar-spm/">{u["nav"][2]}</a></nav>')
+    one(r'<footer class="foot">.*?</footer>', f'<footer class="foot"><div class="wrap"><p><strong>{E(SITE_NAME)}</strong> — {u["foot"]}</p><p class="muted">{u["upd"]}: {TODAY}</p><p class="muted">'
+        + " · ".join(f'<a href="{h}">{t}</a>' for h, t in u["links"]) + "</p></div></footer>")
+    one('<div id="sup-card"></div>', "")
+    return doc
+
 def page(path, title, desc, body, crumbs=None, lds=(), keywords="", noindex=False):
     canon = SITE_URL + path
     sig = hashlib.sha1(json.dumps([title, desc, body, list(lds)], ensure_ascii=False).encode("utf-8")).hexdigest()[:12]
     old = PAGE_DATES.get(path)
     pdate = old[1] if old and old[0] == sig else REAL_TODAY
     PAGE_DATES[path] = NEW_DATES[path] = [sig, pdate]
-    body = place_promo(path, body)
+    if path not in LANG_UI: body = place_promo(path, body)
     crumbs_html = ""
     if crumbs:
         crumbs_html = '<nav class="crumbs" aria-label="Breadcrumb"><ol>' + "".join(
@@ -410,6 +438,7 @@ def page(path, title, desc, body, crumbs=None, lds=(), keywords="", noindex=Fals
 <meta name="description" content="{E(desc)}">
 {'<meta name="keywords" content="%s">' % E(keywords) if keywords else ''}
 <link rel="canonical" href="{E(canon)}">
+{"".join(f'<link rel="alternate" hreflang="{h}" href="{SITE_URL}{u}">' for h, u in ALT_LANG) if path == "/" or path in LANG_UI else ""}
 <meta name="robots" content="{"noindex,follow" if noindex else "index,follow,max-image-preview:large"}">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="{E(SITE_NAME)}">
@@ -458,12 +487,13 @@ def page(path, title, desc, body, crumbs=None, lds=(), keywords="", noindex=Fals
     <p><strong>{E(SITE_NAME)}</strong> — direktori pautan bahan SPM (soalan percubaan, soalan sebenar, nota, buku teks) yang dikongsi secara awam. Semua fail dihoskan oleh pemilik asal (kebanyakannya Google Drive); kami hanya menyusun pautan supaya lebih mudah dicari.</p>
     <p class="muted">Hak cipta bahan milik penulis / sekolah / jabatan pendidikan berkenaan. Dikemas kini {TODAY}.</p>
     <p class="muted">Pautan rosak atau label salah? <a data-lapor href="mailto:{E(CONTACT)}?subject={urllib.parse.quote('Lapor pautan: ' + path)}&amp;body={urllib.parse.quote('Halaman: ' + canon + chr(10) + 'Kertas (subjek, tahun, negeri): ' + chr(10) + 'Masalah: ')}">Lapor melalui e-mel</a>.</p>
-    <p class="muted"><a href="/">Utama</a> · <a href="/cari/">Cari</a> · <a href="/panduan-trial-spm/">Panduan Trial SPM</a> · <a href="/kongsi/">Kongsi Kertas</a> · <a href="/cetak/">🖨 Servis Cetak</a> · <a href="/soalan-sebenar-spm/">Soalan Sebenar SPM</a> · <a href="/tentang/">Tentang Kami</a> · <a href="/hubungi/">Hubungi</a> · <a href="/privasi/">Dasar Privasi</a> · <a href="/sitemap.xml">Sitemap</a></p>
+    <p class="muted"><a href="/">Utama</a> · <a href="/cari/">Cari</a> · <a href="/panduan-trial-spm/">Panduan Trial SPM</a> · <a href="/kongsi/">Kongsi Kertas</a> · <a href="/cetak/">🖨 Servis Cetak</a> · <a href="/soalan-sebenar-spm/">Soalan Sebenar SPM</a> · <a href="/tentang/">Tentang Kami</a> · <a href="/hubungi/">Hubungi</a> · <a href="/privasi/">Dasar Privasi</a> · <a href="/sitemap.xml">Sitemap</a> · <a href="/zh/" hreflang="zh-Hans" lang="zh-Hans">中文</a> · <a href="/en/" hreflang="en" lang="en">English</a></p>
   </div>
 </footer>
 <script>{JS}</script>
 </body>
 </html>"""
+    if path in LANG_UI: doc = localize(path, doc)
     if BASE:
         doc = doc.replace('href="/', 'href="%s/' % BASE).replace('action="/', 'action="%s/' % BASE)
     doc = doc.replace(TODAY, pdate).replace(CHECKED, CHECKED_DAY)
@@ -1392,6 +1422,7 @@ body = f"""
     <a href="/cari/?t=nota">📚 Nota Ringkas</a>
     <a href="/cari/?t=bukuteks">📘 Buku Teks</a>
   </div>
+  <p class="muted">Bahasa Melayu · <a href="/zh/" hreflang="zh-Hans" lang="zh-Hans">中文：SPM 预考卷</a> · <a href="/en/" hreflang="en" lang="en">English: SPM trial papers</a></p>
 </section>
 {ad("top")}
 <section class="sec" id="negeri"><h2>Trial SPM {trial_years[0]} ikut negeri</h2><nav class="tabs wrapw">{''.join(f'<a href="/soalan-percubaan-spm-{trial_years[0]}/{sl}/">{E(st)} <em>{n}</em></a>' for st, sl, n in STATE_PAGES[trial_years[0]])}</nav></section>
@@ -1477,6 +1508,7 @@ print("admin rows:", len(adm_rows), "with quiz:", sum(1 for r in adm_rows if r["
 
 # ---- static content pages
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "pages_static.py"), encoding="utf-8").read())
+exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "pages_lang.py"), encoding="utf-8").read())
 
 # ---- 404
 _known = json.dumps(sorted(set(SITEMAP)))
@@ -1517,7 +1549,9 @@ llms = [f"# {SITE_NAME}", "", f"> {SITE_TAGLINE}. Direktori percuma {TOTAL} paut
         "## Halaman utama", f"- [Soalan Sebenar SPM]({SITE_URL}/soalan-sebenar-spm/): kertas peperiksaan sebenar SPM tahun lepas, semua subjek"]
 llms += [f"- [Soalan Percubaan SPM {y}]({SITE_URL}/soalan-percubaan-spm-{y}/): trial SPM {y} + skema jawapan, semua subjek" for y in trial_years]
 llms += ([f"- [Trial SPM {NEXT_YEAR}]({SITE_URL}/soalan-percubaan-spm-{NEXT_YEAR}/): belum keluar; dijangka Ogos–Oktober {NEXT_YEAR}; sertai kumpulan untuk notis"] if NEXT_YEAR else [])
-llms += [f"- [Panduan Trial SPM]({SITE_URL}/panduan-trial-spm/): apa itu trial SPM dan cara menggunakannya"]
+llms += [f"- [Panduan Trial SPM]({SITE_URL}/panduan-trial-spm/): apa itu trial SPM dan cara menggunakannya",
+         f"- [SPM 预考卷（中文）]({SITE_URL}/zh/): 各科各州 SPM 预考卷、答案与历年试题的中文说明",
+         f"- [SPM trial papers (English)]({SITE_URL}/en/): SPM trial papers with answers by subject and state, and which papers are bilingual"]
 llms += ["", f"## Trial SPM {trial_years[0]} ikut negeri"]
 llms += [f"- [Soalan Percubaan SPM {trial_years[0]} {st}]({SITE_URL}/soalan-percubaan-spm-{trial_years[0]}/{sl}/): {n} pautan" for st, sl, n in STATE_PAGES[trial_years[0]]]
 _facts = ["", "## Fakta ringkas (dikira automatik)"]

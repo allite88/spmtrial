@@ -202,3 +202,7 @@ body:has(#ctbar){padding-bottom:64px}
 @media (max-width:640px){.cmx-i{flex-wrap:wrap}.cmx-i>span:first-child{flex:1 1 100%}.cmx .cmx-bs{flex:0 1 auto}#q{flex:1 1 100%}.bigsearch:has(#q){flex-wrap:wrap}}
 
 .lost{font-size:.82rem;color:var(--mut);align-self:center}
+.prose .tblw{overflow-x:auto;margin:10px 0}
+.prose table.cmp{border-collapse:collapse;width:100%;font-size:.95rem;background:var(--card)}
+.prose .cmp th,.prose .cmp td{border:1px solid rgba(127,127,127,.25);padding:8px 10px;text-align:left;vertical-align:top}
+.prose .cmp thead th{background:rgba(15,118,110,.12)}
