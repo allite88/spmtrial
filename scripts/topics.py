@@ -102,8 +102,8 @@ T = {
   (5, 2, "Perlembagaan Persekutuan", r"perlembagaan persekutuan|federal constitution|kontrak sosial|social contract|kewarganegaraan|citizenship|kedudukan istimewa|perkara \d+"),
   (5, 3, "Raja Berperlembagaan dan Demokrasi Berparlimen", r"raja berperlembagaan|constitutional monarch|demokrasi berparlimen|parliamentary democracy|yang di-pertuan agong|parlimen|parliament|dewan rakyat|dewan negara|pengasingan kuasa|separation of powers"),
   (5, 4, "Sistem Persekutuan", r"sistem persekutuan|federal system|senarai persekutuan|federal list|senarai negeri|state list|senarai bersama|concurrent list"),
-  (5, 5, "Pembentukan Malaysia", r"pembentukan malaysia|formation of malaysia|cobbold|jawatankuasa setia kawan|perjanjian malaysia|malaysia agreement|gagasan malaysia"),
-  (5, 6, "Cabaran Selepas Pembentukan Malaysia", r"konfrontasi|confrontation|tuntutan filipina|philippine claim|pemisahan singapura|separation of singapore|13 mei"),
+  (5, 5, "Pembentukan Malaysia", r"pembentukan malaysia|formation of malaysia|cobbold|jawatankuasa setia kawan|perjanjian malaysia|malaysia agreement|gagasan malaysia|konfrontasi|confrontation|tuntutan filipina|philippine claim"),   # textbook 5.3 and 5.6
+  (5, 6, "Cabaran Selepas Pembentukan Malaysia", r"pemisahan singapura|separation of singapore|13 mei"),
   (5, 7, "Membina Kesejahteraan Negara", r"rukun negara|kesejahteraan|perpaduan|integrasi nasional|dasar pendidikan kebangsaan|dasar kebudayaan kebangsaan"),
   (5, 8, "Membina Kemakmuran Negara", r"dasar ekonomi baru|new economic policy|\bdeb\b|rancangan malaysia|malaysia plan|felda|wawasan 2020|vision 2020|kemakmuran"),
   (5, 9, "Dasar Luar Malaysia", r"dasar luar|foreign policy|asean|komanwel|commonwealth|\bpbb\b|united nations|\boic\b|\boki\b|zopfan|negara berkecuali|non-aligned"),
@@ -146,6 +146,7 @@ def main():
         rs = [r for r in rs if int(r["y"]) == y]
         jobs = []
         for r in rs:
+            if r["l"].startswith("Koleksi"): continue          # a list of collections, not one set
             ids = [ID.search(l[1]).group(1) for l in r["k"] if l[2] == "paper" and ID.search(l[1])]
             if ids: jobs.append((r, ids))
         allids = sorted({i for _, ids in jobs for i in ids})

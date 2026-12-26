@@ -11,7 +11,7 @@ Steps:
   3. Extract links -> data/pages.json, and write a change report (new / removed links).
   4. Rebuild the static site into site/.
 """
-import csv, json, os, re, subprocess, sys, time, datetime, urllib.request
+import csv, hashlib, json, os, re, subprocess, sys, time, datetime, urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -65,7 +65,39 @@ def record(state, note="", **n):
     print(("::error::" if state in ("FALLBACK", "FAILED") else "::notice::") + line.replace("\n", " "))
     if os.environ.get("GITHUB_STEP_SUMMARY"): open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8").write(line + "\n")
     if os.environ.get("GITHUB_ACTIONS"):   # the workflow commits what is staged: keep the log, the check date and the page dates too
-        subprocess.run(["git", "add", *[os.path.join("data", f) for f in ("run-log.csv", "last-crawl.txt", "page-dates.json")]], cwd=ROOT)
+        subprocess.run(["git", "add", *[os.path.join("data", f) for f in ("run-log.csv", "last-crawl.txt", "page-dates.json", "pending.txt") if os.path.exists(os.path.join(DATA, f))]], cwd=ROOT)
+
+PENDING = os.path.join(DATA, "pending.txt")
+PENDING_HEAD = """# Register of new links found by the updater. This file is public, so it holds a code for each link, never the link itself.
+# First column:  ?  = waiting for a check, not on the website     ok = checked, publish it     x = refused for good
+# To decide: open the source page, check the paper, change ? to ok or x, then commit. Do not delete lines: they are the record.
+# "ok" links go online at the next successful run (Monday 02:00, or "Run workflow" on GitHub).
+# state <tab> code <tab> date found <tab> source page <tab> button name
+"""
+code = lambda u: hashlib.sha256(u.encode()).hexdigest()[:20]
+
+def register():
+    """{code: state} from data/pending.txt. A line that is not clearly "ok" keeps its link offline."""
+    if not os.path.exists(PENDING): return {}
+    rows = [l.split("\t") for l in open(PENDING, encoding="utf-8").read().splitlines() if l.strip() and not l.startswith("#")]
+    return {r[1].strip(): r[0].strip().lower() for r in rows if len(r) > 1}
+
+def hold(added, pages_json):
+    """Keep every link nobody has approved out of data/pages.json (public) and note it in the register. Returns (newly noted, approved links)."""
+    reg = register(); d = json.load(open(pages_json, encoding="utf-8")); info = {}
+    ok = {u for u in added if reg.get(code(u)) == "ok"}; off = set(added) - ok
+    for u, p in d.items():
+        for g in p["groups"]:
+            for l in g["links"]: info.setdefault(l["u"], (u, " / ".join(x for x in (g.get("label", ""), l["t"]) if x)))
+            g["links"] = [l for l in g["links"] if l["u"] not in off]
+    json.dump(d, open(pages_json, "w", encoding="utf-8"), ensure_ascii=False)
+    flat = lambda x: re.sub(r"https?://\S+", "", re.sub(r"\s+", " ", str(x))).strip()
+    new = sorted(u for u in off if code(u) not in reg)
+    old = open(PENDING, encoding="utf-8").read() if os.path.exists(PENDING) else PENDING_HEAD
+    with open(PENDING, "w", encoding="utf-8") as f:
+        f.write(old if old.endswith("\n") else old + "\n")
+        for u in new: f.write("\t".join(["?", code(u), datetime.date.today().isoformat(), info[u][0], flat(info[u][1])]) + "\n")
+    return len(new), ok
 
 def main():
     try: run()
@@ -123,9 +155,11 @@ def run():
         json.dump(now, open(pages_json, "w"), ensure_ascii=False)
     after = link_set(pages_json)
     added, removed = sorted(after - before), sorted(before - after)
+    noted, ok = hold(added, pages_json) if before else (0, set(added))      # no "before" = very first build
+    held = [u for u in added if u not in ok]
     rep = os.path.join(DATA, f"changes-{datetime.date.today().isoformat()}.txt")
     with open(rep, "w") as f:
-        f.write(f"+{len(added)} new links, -{len(removed)} removed\n\n[NEW]\n" + "\n".join(added) + "\n\n[REMOVED]\n" + "\n".join(removed) + "\n")
+        f.write(f"+{len(ok)} new links published, {len(held)} not published, -{len(removed)} removed\n\n[NEW]\n" + "\n".join(sorted(ok)) + "\n\n[NOT PUBLISHED: waiting or refused, see pending.txt]\n" + "\n".join(map(code, held)) + "\n\n[REMOVED]\n" + "\n".join(removed) + "\n")
     print(f"    +{len(added)} new, -{len(removed)} removed  -> {os.path.relpath(rep, ROOT)}")
     if before and len(removed) > 0.3 * len(before):
         print("    ⚠ More than 30% of links disappeared — the source site may have changed layout. Stopping (old site stays online).")
@@ -133,9 +167,11 @@ def run():
 
     if not offline:
         open(os.path.join(DATA, "last-crawl.txt"), "w").write(datetime.date.today().isoformat() + "\n")
+    waiting = sum(v not in ("ok", "x") for v in register().values())
+    print(f"    {len(ok)} approved link(s) published, {noted} new link(s) noted, {waiting} wait for a check (data/pending.txt)")
     print("4/4 Building site…")
     subprocess.run([sys.executable, os.path.join(HERE, "build.py")], check=True)
-    if not offline: record("NEW" if added else "SAME", pages=len(urls), failed_pages=len(failed), new_links=len(added), removed_links=len(removed))
+    if not offline: record("NEW" if ok or noted else "SAME", pages=len(urls), failed_pages=len(failed), new_links=len(ok) + noted, removed_links=len(removed), note=f"{len(ok)} approved links published, {noted} new links noted, {waiting} wait for a check")
     ping_indexnow()
     print("Done. Upload the site/ folder to your host.")
 

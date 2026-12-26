@@ -54,8 +54,25 @@ def _lang_pages():
     # ---------------- English
     BI = [("matematik","Mathematics",43,60),("addmath","Additional Mathematics",55,82),("fizik","Physics",50,129),("kimia","Chemistry",44,69),("sains","Science",32,53),("biologi","Biology",19,68)]
     EN = {"bm":"Malay Language (Bahasa Melayu)","bi":"English","sejarah":"History (Sejarah)","matematik":"Mathematics","addmath":"Additional Mathematics","fizik":"Physics","kimia":"Chemistry","biologi":"Biology","sains":"Science","sains-komputer":"Computer Science","prinsip-perakaunan":"Principles of Accounting","perniagaan":"Business","ekonomi":"Economics","geografi":"Geography","pendidikan-moral":"Moral Education","pendidikan-islam":"Islamic Education","bahasa-cina":"Chinese Language","bahasa-tamil":"Tamil Language"}
+    # subject x year and state x year, so an English reader can go straight to e.g. English 2021 or Melaka 2024
+    EY = [y for y in trial_years if y <= Y and y > 2018]
+    ALL = {y: sets_of(y) for y in EY}
+    def cnt(q): return f"{len(q)}" + (f" ({sum(map(has_ans, q))})" if q else "")
+    sy = tbl(["Subject", *EY], [[f'<a href="/spm/{s}/">{e}</a>', *(cnt([r for x, r in ALL[y] if x == s]) if any(x == s for x, _ in ALL[y]) else "–" for y in EY)] for s, e in EN.items() if s in names])
+    SLY = {y: {sl for _, sl, _ in STATE_PAGES.get(y, [])} for y in EY}
+    def sc(y, sl, m):
+        q = [r for _, r in ALL[y] if r["state"] == m]
+        return "–" if not q else f'<a href="/soalan-percubaan-spm-{y}/{sl}/" title="{m} {y}">{len(q)}</a>' if sl in SLY[y] else str(len(q))
+    sty = tbl(["State / school group", *EY], [[m, *(sc(y, sl, m) for y in EY)] for sl, m, _ in STATES])
+    def past(s): return sorted({r["year"] for b in store[s].get("sebenar", []) for r in b["rows"] if r["year"] and any(l["k"] == "paper" for l in r["links"])}, reverse=True)
+    PY = [(s, e, past(s)) for s, e in EN.items() if s in names]
+    pyt = tbl(["Subject", "Years listed"], [[f'<a href="/spm/{s}/#sebenar">{e}</a>', ", ".join(map(str, v))] for s, e, v in PY if v])
+    bi21 = [r for x, r in ALL.get(2021, []) if x == "bi"]; mel = {y: [r for _, r in ALL[y] if r["state"] == "Melaka"] for y in EY}; biz = [r for y in EY for x, r in ALL[y] if x == "perniagaan"]
     efaq = [("Are SPM trial papers available in English?","Many Mathematics, Additional Mathematics, Physics, Chemistry, Biology and Science papers print each question in Malay and English. We found no bilingual note on the History papers we read."),
      ("Do the papers come with answers?",f"Most do. {a} of the {n} sets for {Y} include an answer scheme. Some schemes cover only one paper, so read the green button: “Jawapan K1” means answers for Paper 1."),
+     ("Where are the answer schemes for a certain subject and year?",f"Open the subject page and look for the year heading. For example, the English page lists {len(bi21)} sets for 2021 and {sum(map(has_ans, bi21))} of them have at least one answer file. The green buttons are the answers."),
+     ("Are there Business trial papers from different states?",f"Yes. Business is called Perniagaan in Malay. We list {len(biz)} sets from {min(EY)} to {max(EY)}, from several states."),
+     ("Where can I find Melaka SPM trial papers?",f'We list {sum(len(v) for v in mel.values())} Melaka sets from {min(EY)} to {max(EY)}. The {Y} ones are on the <a href="{yl}melaka/">Melaka {Y} page</a>.'),
      ("Is it free?","Yes. Every link opens without payment or sign-up. Only our optional printing and postage service is paid."),
      ("Are trial papers the same as past-year SPM papers?","No. Trial papers are set by state education departments, MRSM, SBP or schools and are taken before the SPM. Past-year papers are the ones used in the real exam."),
     ] + ([(f"When will the {NEXT_YEAR} trial papers be out?",f'We expect them between August and October {NEXT_YEAR}. Each state sets its own dates. Check <a href="/soalan-percubaan-spm-{NEXT_YEAR}/">Trial SPM {NEXT_YEAR}</a>.')] if NEXT_YEAR else [])
@@ -72,6 +89,12 @@ def _lang_pages():
 <h2>{Y} trial papers by state</h2>
 <nav class="tabs wrapw">{"".join(f'<a href="{yl}{sl}/">{m} <em>{state(m)[0]}</em></a>' for sl,m,_ in STATES)}</nav>
 <p class="muted">Numbers are sets. MRSM and SBP are groups of residential schools that set their own papers.</p>
+<h2>Trial papers by subject and year</h2>
+<p>The first number is how many sets we list. The number in brackets is how many of those sets have at least one answer file. A dash means we have none.</p>
+{sy}
+<h2>Trial papers by state and year</h2>
+<p>Tap a number to open the papers from that state and year.</p>
+{sty}
 <h2>How to read the buttons</h2>
 {tbl(["Button","Meaning"],[["Kertas 1 / Kertas 2","Paper 1 / Paper 2"],["Jawapan or Skema","Answers or marking scheme"],["Jawapan K1 K2","Answers for Papers 1 and 2"],["Soalan Percubaan","Trial paper"],["Soalan Sebenar","Past-year SPM paper"],["Nota / Latihan","Notes / exercises"]])}
 <h2>Additional Mathematics paper format</h2>
@@ -79,7 +102,8 @@ def _lang_pages():
 <p class="muted">Taken from 2026 trial papers. The Examinations Syndicate has the official format.</p>
 <h2>Earlier trial papers and past-year SPM papers</h2>
 <p>Trial papers: {years(" (%d sets)")}</p>
-<p>Real exam papers: <a href="/soalan-sebenar-spm/">past-year SPM papers</a>. Coverage differs by subject, and some years are missing.</p>
+<p>Real exam papers: <a href="/soalan-sebenar-spm/">past-year SPM papers</a>. Coverage differs by subject, and some years are missing. These are the years we list. Some collections cover more years than the heading shows:</p>
+{pyt}
 <h2>Need printed copies?</h2>
 <p>We can print and post papers within Malaysia. It costs RM0.20 per A4 sheet (one sheet holds 4 PDF pages) plus RM6 postage, free when printing reaches RM150. Orders are posted within 10 working days after payment is confirmed. <a href="/cetak/">See the print service</a></p>
 <h2>Where the papers come from</h2>

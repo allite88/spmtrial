@@ -1,0 +1,5 @@
+# Register of new links found by the updater. This file is public, so it holds a code for each link, never the link itself.
+# First column:  ?  = waiting for a check, not on the website     ok = checked, publish it     x = refused for good
+# To decide: open the source page, check the paper, change ? to ok or x, then commit. Do not delete lines: they are the record.
+# "ok" links go online at the next successful run (Monday 02:00, or "Run workflow" on GitHub).
+# state <tab> code <tab> date found <tab> source page <tab> button name

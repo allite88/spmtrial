@@ -186,6 +186,14 @@ def strip_label(label, subj_slug, year):
 
 # ---------------------------------------------------------------- collect
 pages = json.load(open(DATA, encoding="utf-8"))
+# register of new links (data/pending.txt, written by update.py): anything not marked "ok" stays off the site
+PENDING = []
+if os.path.exists(os.path.join(ROOT, "data", "pending.txt")):
+    PENDING = [(l.split("\t") + [""] * 5)[:5] for l in open(os.path.join(ROOT, "data", "pending.txt"), encoding="utf-8").read().splitlines() if l.strip() and not l.startswith("#")]
+_held = {l[1].strip() for l in PENDING if l[0].strip().lower() != "ok"}
+if _held:
+    for _p in pages.values():
+        for _g in _p["groups"]: _g["links"] = [l for l in _g["links"] if hashlib.sha256(l["u"].encode()).hexdigest()[:20] not in _held]
 hub = pages.pop("__hub__")
 # the hub itself is also linked under other URLs -> handle it once, via the hub-aware logic below
 for _u in [u for u, p in pages.items() if p["title"] == hub["title"]]:
@@ -833,6 +841,7 @@ def exam_format(slug, name):
 
 def topic_freq(slug, name):
     """Share of trial question pages per KSSM chapter (scripts/topics.py: each question page goes to the chapter it mentions most)."""
+    if slug == "sejarah": return ""   # withdrawn 27 Dec 2026: keywords miss whole chapters (T5 B10 came out as 0%, yet Kertas 2 Q9 is usually from it)
     t = TOPICS.get(slug)
     if not t or t.get("read", 0) < 5 or len(t["ch"][0]) < 6: return ""
     n = t["read"]
@@ -859,39 +868,131 @@ try:
 except Exception:
     K2MAP = {}
 
+def one_state(ss):
+    """Groups of papers from the same state and year: they often follow one plan, so each group can be counted once."""
+    g = defaultdict(list)
+    for z in ss: g[z["y"], "Johor" if z["st"].startswith("Johor") or z["st"] in ("Muar", "Pasir Gudang") else re.sub(r" [123]$", "", z["st"])].append(z)
+    return list(g.values())
+
+def k2_partb(slug, name, d):
+    """Matematik: Bahagian B of Kertas 2 is five compulsory 9-mark questions, nearly always one chapter each, so the useful view is which chapters fill it."""
+    S, T = d["sets"], d["titles"]; n = len(S); ys = sorted({z["y"] for z in S}, reverse=True); y = ys[0]; N = {k: sum(z["y"] == k for z in S) for k in ys}
+    code = lambda c: "T4 B8/T5 B7" if c == "S" else "–" if c == "?" else "T%s B%s" % tuple(c.split("-"))
+    has = lambda z: {x for c in z["q"] for x in c.split("+") if x != "?"}
+    G = one_state(S); al = Counter(x for z in S for x in has(z)); by = {k: Counter(x for z in S if z["y"] == k for x in has(z)) for k in ys}
+    w = Counter()
+    for v in G:
+        for z in v:
+            for x in has(z): w[x] += 1 / len(v)
+    rows = "".join(f'<tr><td class="l">{E(T[c])}{"" if c == "S" else f" ({code(c)})"}</td>' + "".join(f"<td>{by[k][c]}</td>" for k in ys) + f'<td>{al[c]}</td><td>{w[c]:.1f}</td></tr>' for c, _ in al.most_common())
+    short = lambda q: " + ".join(code(c) for c in q.split("+"))
+    st = "".join(f'<tr><td class="l"><a href="#r-{E(z["rid"])}">{E(z["st"])}</a>{" ✓" if z["a"] else ""}</td>' + "".join(f'<td title="{E(" + ".join(T.get(x, "tidak dapat dibaca") for x in c.split("+")))}">{short(c)}</td>' for c in z["q"]) + "</tr>"
+                 for z in sorted((z for z in S if z["y"] == y), key=lambda z: z["st"]))
+    top = [c for c, _ in al.most_common(2)]; rare = [c for c in al if al[c] <= 3]
+    return (f'<section class="sec mx" id="analisis-k2"><style>#analisis-k2 .cmp .l{{text-align:left;white-space:normal;min-width:190px}}#analisis-k2{{scroll-margin-top:140px}}#analisis-k2 h3{{margin-top:22px}}@media(max-width:640px){{#analisis-k2 .tblw{{max-height:none}}#analisis-k2 .cmp .l{{min-width:140px}}}}</style>'
+            f'<h2>Analisis Kertas 2 Trial {E(name)}: bab dalam Bahagian B ({ys[-1]}–{y})</h2>'
+            f'<p>Kami membaca Bahagian B dalam <b>{n} set</b> Kertas 2 percubaan ({N[y]} set {y}, {N[ys[-1]]} set {ys[-1]}). Bahagian ini ada lima soalan wajib, 9 markah setiap satu (45 markah), dan biasanya satu soalan memberi tumpuan kepada satu bab. '
+            f'<b>{E(T[top[0]])}</b> ada dalam {al[top[0]]} daripada {n} set, dan <b>{E(T[top[1]])}</b> dalam {al[top[1]]} set.</p>'
+            f'<h3>Pembahagian markah Kertas 2</h3><div class="tblw"><table class="cmp"><thead><tr><th class="l">Bahagian</th><th>Soalan</th><th>Markah</th></tr></thead><tbody>'
+            f'<tr><td class="l">A — jawab semua, soalan pendek</td><td>1–10</td><td>40</td></tr><tr><td class="l">B — jawab semua, 9 markah setiap satu</td><td>11–15</td><td>45</td></tr><tr><td class="l">C — pilih satu, soalan situasi daripada beberapa bab</td><td>16–17</td><td>15</td></tr></tbody></table></div>'
+            f'<h3>Bab yang mengisi Bahagian B</h3><div class="tblw"><table class="cmp"><thead><tr><th class="l">Bab</th>' + "".join(f"<th>{k} ({N[k]} set)</th>" for k in ys) + f'<th>Jumlah set</th><th>Setiap negeri dikira sekali</th></tr></thead><tbody>{rows}</tbody></table></div>'
+            f'<p class="muted">Kiraan ialah bilangan set yang mempunyai bab itu dalam Bahagian B. Lajur akhir mengira {len(G)} kumpulan negeri/penerbit, kerana set daripada negeri yang sama (contohnya Selangor 1 dan 2) selalunya mempunyai susunan yang sama.</p>'
+            f'<h3>Perbandingan negeri {y}: bab bagi Soalan 11 hingga 15</h3><p class="muted">Tekan nama set untuk terus ke kertas soalan. ✓ = ada fail skema jawapan. T4 B8/T5 B7 = Sukatan Serakan Data.</p>'
+            f'<div class="tblw"><table class="cmp"><thead><tr><th class="l">Negeri / sekolah</th>{"".join(f"<th>S{i}</th>" for i in range(11, 16))}</tr></thead><tbody>{st}</tbody></table></div>'
+            f'<h3>Cara guna untuk ulang kaji</h3><ul><li>Bahagian B ialah 45 daripada 100 markah Kertas 2. Pilih satu bab daripada jadual, kemudian buat soalan bab itu daripada tiga negeri berbeza.</li>'
+            f'<li>Nombor soalan tidak tetap: Matriks, contohnya, boleh jadi Soalan 11 atau Soalan 15. Cari babnya, bukan nombornya.</li>'
+            f'<li>Bab yang jarang ada di sini ({", ".join(E(T[c]) for c in rare)}) masih boleh keluar dalam Kertas 1, Bahagian A atau Bahagian C.</li></ul>'
+            f'<p class="muted">Kaedah: teks kertas dibaca dengan komputer (OCR), kemudian bab setiap soalan 11–15 dikelaskan satu demi satu dengan bantuan AI. Bab ini belum disahkan oleh guru. “–” bermaksud soalan itu tidak dapat dibaca dalam imbasan. Ini corak kertas percubaan, bukan ramalan soalan SPM. Disemak: 27 Disember 2026.</p></section>')
+
+TEMA_CSS = '<style>#analisis-k2 .cmp .l{text-align:left;white-space:normal;min-width:150px}#analisis-k2 .cmp.w td{white-space:normal;text-align:left;min-width:120px}#analisis-k2{scroll-margin-top:140px}#analisis-k2 h3{margin-top:22px}@media(max-width:640px){#analisis-k2 .tblw{max-height:none}}</style>'
+def tema(d):
+    """Bahasa Melayu and Bahasa Inggeris have no chapters: show essay themes, text types and the classic passage instead."""
+    S = d["sets"]; n = len(S); ys = sorted({z["y"] for z in S}, reverse=True); y = ys[0]; N = {k: sum(z["y"] == k for z in S) for k in ys}; G = one_state(S); TH = d["themes"]
+    tb = lambda head, body, w="": f'<div class="tblw"><table class="cmp{w}"><thead><tr>' + "".join(f'<th{"" if i else chr(32) + "class=" + chr(34) + "l" + chr(34)}>{h}</th>' for i, h in enumerate(head)) + f"</tr></thead><tbody>{body}</tbody></table></div>"
+    tr = lambda first, cells: f'<tr><td class="l">{first}</td>' + "".join(f"<td>{c}</td>" for c in cells) + "</tr>"
+    link = lambda z: f'<a href="#r-{E(z["rid"])}">{E(z["st"])}</a>{" ✓" if z["a"] else ""}'
+    def table(has):
+        al = Counter(x for z in S for x in has(z)); w = Counter()
+        for v in G:
+            for z in v:
+                for x in has(z): w[x] += 1 / len(v)
+        return al, "".join(tr(E(TH[c]), [sum(c in has(z) for z in S if z["y"] == k) for k in ys] + [al[c], f"{w[c]:.1f}"]) for c, _ in sorted(al.items(), key=lambda x: (-w[x[0]], x[0])))
+    cols = [f"{k} ({N[k]} set)" for k in ys]; now = sorted((z for z in S if z["y"] == y), key=lambda z: z["st"])
+    note = "Ini corak kertas percubaan, bukan ramalan soalan SPM. Disemak: 27 Disember 2026."
+    if d["kind"] == "bm":
+        al, rows = table(lambda z: {c for _, c in z["q"][1:] if c != "?"}); K = d["klasik"]; C = d["karya"]; kc = Counter((z["y"], z["c"]) for z in K); nk = Counter(z["y"] for z in K)
+        ex = lambda c: [t for z in S for t, x in z["q"][1:] if x == c]
+        eg = "".join(f"<li><b>{E(TH[c])}:</b> {E('; '.join(list(dict.fromkeys(ex(c)))[:6]))}</li>" for c, _ in al.most_common(6))
+        return ('<section class="sec mx" id="analisis-k2">' + TEMA_CSS + f'<h2>Analisis Trial Bahasa Melayu: tema karangan Kertas 1 dan petikan klasik Kertas 2 ({ys[-1]}–{y})</h2>'
+            f'<p>Kami membaca soalan karangan dalam <b>{n} set</b> Kertas 1 percubaan ({N[y]} set {y}, {N[ys[-1]]} set {ys[-1]}) dan petikan bahasa Melayu klasik dalam <b>{len(K)} set</b> Kertas 2. Bahagian A Kertas 1 ada satu soalan wajib (30 markah). Bahagian B memberi empat soalan dan murid menjawab satu (70 markah).</p>'
+            '<h3>Tema dalam Bahagian B Kertas 1</h3>' + tb(["Tema", *cols, "Jumlah set", "Setiap negeri dikira sekali"], rows)
+            + f'<p class="muted">Kiraan ialah bilangan set yang mempunyai sekurang-kurangnya satu soalan tentang tema itu. Lajur akhir mengira {len(G)} kumpulan negeri/penerbit, kerana empat set Johor {y} mempunyai empat tema yang hampir sama. Satu soalan diletakkan di bawah satu tema sahaja, walaupun boleh menyentuh dua tema.</p>'
+            f'<h3>Contoh topik bagi enam tema utama</h3><ul>{eg}</ul>'
+            '<h3>Petikan klasik dalam Kertas 2</h3><p>Semua ' + f'{len(K)} set yang kami baca menggunakan petikan daripada salah satu dua karya ini:</p>'
+            + tb(["Karya", *[f"{k} ({nk[k]} set)" for k in ys], "Jumlah"], "".join(tr(f"<i>{E(C[c])}</i>", [kc[k, c] for k in ys] + [sum(kc[k, c] for k in ys)]) for c in C))
+            + '<p class="muted">Baca kedua-dua karya. Kertas percubaan tidak menentukan karya yang akan digunakan dalam SPM.</p>'
+            f'<h3>Perbandingan negeri {y}: topik setiap soalan karangan</h3><p class="muted">Tekan nama set untuk terus ke kertas soalan. ✓ = ada fail skema jawapan.</p>'
+            + tb(["Negeri / sekolah", "Bahagian A", "B1", "B2", "B3", "B4"], "".join(tr(link(z), [E(t[:1].upper() + t[1:]) for t, _ in z["q"]]) for z in now), " w")
+            + '<h3>Cara guna untuk ulang kaji</h3><ul><li>Pilih tiga tema daripada jadual pertama. Bagi setiap tema, tulis lima isi yang boleh digunakan untuk beberapa topik.</li>'
+            '<li>Perhatikan kata tugas soalan: <i>punca</i>, <i>kesan</i>, <i>usaha</i>, <i>peranan</i>, <i>manfaat</i>. Topik yang sama boleh ditanya dengan kata tugas yang berbeza, jadi isinya juga berbeza.</li>'
+            '<li>Jika soalan menyebut “selain usaha yang dinyatakan dalam petikan”, jangan ulang isi petikan. Jika soalan menyebut “berserta usaha lain”, gunakan isi petikan dan tambah isi sendiri.</li></ul>'
+            f'<p class="muted">Kaedah: teks kertas dibaca dengan komputer (OCR), kemudian setiap soalan dibaca dan dikelaskan satu demi satu dengan bantuan AI. Pengelasan ini belum disahkan oleh guru. Bahagian A satu set 2025 tidak ada dalam fail. {note}</p></section>')
+    GN = d["genres"]; P = [z for z in S if z["g"] != "?"]; al1, r1 = table(lambda z: {z["p1"][1]}); al2, r2 = table(lambda z: {z["p2"][1]}); gc = Counter(c for z in P for c in z["g"])
+    MS = {"s": "cerita", "r": "ulasan", "a": "rencana", "p": "laporan"}
+    return ('<section class="sec mx" id="analisis-k2">' + TEMA_CSS + f'<h2>Analisis Kertas 2 Trial Bahasa Inggeris: jenis teks dan topik ({ys[-1]}–{y})</h2>'
+        f'<p>Kami membaca soalan dalam <b>{n} set</b> Kertas 2 (Writing) percubaan ({N[y]} set {y}, {N[ys[-1]]} set {ys[-1]}). Part 3 dapat dibaca dalam {len(P)} set: <b>semua {gc["s"]} set itu memberi satu pilihan story</b>, dan dua lagi pilihan datang daripada review, article dan report.</p>'
+        '<h3>Susunan Kertas 2</h3>' + tb(["Bahagian", "Tugasan", "Panjang", "Markah"], tr("Part 1 — wajib", ["E-mel kepada kawan atau saudara", "kira-kira 80 patah perkataan", 20]) + tr("Part 2 — wajib", ["Esei dengan tiga nota yang diberi", "125–150 patah perkataan", 20]) + tr("Part 3 — pilih satu daripada tiga", ["Story, review, article atau report", "200–250 patah perkataan", 20]))
+        + f'<h3>Jenis teks dalam Part 3</h3>' + tb(["Jenis teks", *[f"{k} ({sum(z['y'] == k for z in P)} set)" for k in ys], "Jumlah set"], "".join(tr(f"{GN[c]} ({MS[c]})", [sum(c in z["g"] for z in P if z["y"] == k) for k in ys] + [v]) for c, v in gc.most_common()))
+        + '<h3>Topik e-mel dalam Part 1</h3>' + tb(["Topik", *cols, "Jumlah set", "Setiap negeri dikira sekali"], r1) + '<h3>Topik esei dalam Part 2</h3>' + tb(["Topik", *cols, "Jumlah set", "Setiap negeri dikira sekali"], r2)
+        + f'<h3>Perbandingan negeri {y}</h3><p class="muted">Tekan nama set untuk terus ke kertas soalan. ✓ = ada fail skema jawapan.</p>'
+        + tb(["Negeri / sekolah", "Part 1", "Part 2", "Part 3"], "".join(tr(link(z), [E(z["p1"][0][:1].upper() + z["p1"][0][1:]), E(z["p2"][0][:1].upper() + z["p2"][0][1:]), ", ".join(GN[c] for c in z["g"]) if z["g"] != "?" else "tiada dalam fail"]) for z in now), " w")
+        + '<h3>Cara guna untuk ulang kaji</h3><ul><li>Kuasai <b>story</b> dan satu lagi jenis teks, contohnya review atau article. Dengan dua jenis ini, anda mempunyai lebih banyak pilihan dalam Part 3.</li>'
+        '<li>Dalam Part 1, jawab setiap soalan yang ditanya dalam e-mel. Biasanya ada dua atau tiga soalan.</li><li>Dalam Part 2, tulis satu perenggan bagi setiap nota. Jangan tinggalkan mana-mana nota.</li>'
+        '<li>Untuk story, latih cara menyambung ayat pertama atau ayat terakhir yang diberi.</li></ul>'
+        f'<p class="muted">Kaedah: teks kertas dibaca dengan komputer (OCR), kemudian setiap soalan dibaca dan dikelaskan dengan bantuan AI. Pengelasan topik belum disahkan oleh guru. Satu set 2025 (Selangor) tidak dimasukkan kerana teksnya tidak dapat dibaca. {note}</p></section>')
+
 def k2_map(slug, name):
     """Which chapter each Kertas 2 question comes from, set by set (only sets whose marks add up to the full paper are used)."""
     d = K2MAP.get(slug)
     if not d or not d.get("ok"): return ""
+    if d.get("kind") == "b": return k2_partb(slug, name, d)
+    if d.get("kind") in ("bm", "bi"): return tema(d)
     S, T = d["sets"], d["titles"]; n = len(S); ys = sorted({z["y"] for z in S}, reverse=True); y = ys[0]
     code = lambda c: "T%s B%s" % tuple(c.split("-"))
     per = lambda i, rs: Counter(z["q"][i] for z in rs)
     def top(i): return "; ".join(f"{E(T[c])} ({code(c)}) — {v} set" for c, v in per(i, S).most_common(3))
     rows = "".join(f'<tr><td>{i + 1}</td><td>{"A — struktur" if i < 4 else "B — esei"}</td><td>{10 if i < 4 else 20}</td>'
                    f'<td>{"/".join(sorted({"T" + z["q"][i][0] for z in S}))}</td><td class="l">{top(i)}</td></tr>' for i in range(len(S[0]["q"])))
+    w = Counter()
+    for v in one_state(S):                        # Johor 2026 alone is six papers with almost the same plan
+        for z in v:
+            for c in z["q"][4:]: w[c] += 1 / len(v)
+    two = lambda z, i: "*" if i + 1 in z.get("d", []) else ""
+    np = sum(bool(z["pat"]) for z in S)
     es = Counter(c for z in S for c in z["q"][4:]); es1 = Counter(c for z in S if z["y"] == y for c in z["q"][4:])
     n1 = sum(z["y"] == y for z in S)
-    er = "".join(f'<tr><td class="l">{E(T[c])} ({code(c)})</td><td>{es1[c]}</td><td>{es[c] - es1[c]}</td><td>{es[c]}</td></tr>' for c, _ in es.most_common(8))
-    st = "".join(f'<tr><td class="l">{E(z["st"])}</td>' + "".join(f'<td title="{E(T[c])}">{code(c)}</td>' for c in z["q"]) + "</tr>"
+    er = "".join(f'<tr><td class="l">{E(T[c])} ({code(c)})</td><td>{es1[c]}</td><td>{es[c] - es1[c]}</td><td>{es[c]}</td>{f"<td>{w[c]:.1f}</td>" if d.get("weighted") else ""}</tr>' for c, _ in (w if d.get("weighted") else es).most_common(8))
+    st = "".join(f'<tr><td class="l"><a href="#r-{E(z["rid"])}">{E(z["st"])}</a>{" ✓" if z["a"] else ""}</td>' + "".join(f'<td title="{E(T[c])}">{code(c)}{two(z, i)}</td>' for i, c in enumerate(z["q"])) + "</tr>"
                  for z in sorted((z for z in S if z["y"] == y), key=lambda z: z["st"]))
     pat = Counter(p for z in S for p in z["pat"][4:]).most_common(3)
     k1 = d["k1"]
     return (f'<section class="sec mx" id="analisis-k2"><style>#analisis-k2 .cmp .l{{text-align:left;white-space:normal;min-width:210px}}#analisis-k2{{scroll-margin-top:140px}}#analisis-k2 h3{{margin-top:22px}}@media(max-width:640px){{#analisis-k2 .tblw{{max-height:none}}#analisis-k2 .k2q :is(th,td):is(:nth-child(2),:nth-child(3),:nth-child(4)){{display:none}}#analisis-k2 .cmp .l{{min-width:150px}}}}</style><h2>Analisis Kertas 2 Trial {E(name)}: soalan mana, bab mana ({ys[-1]}–{y})</h2>'
-            f'<p>Kami membaca <b>{n} set</b> Kertas 2 percubaan ({n1} set {y}, {n - n1} set {ys[-1]}) soalan demi soalan. Susunannya sangat tetap dalam semua {n} set: '
+            f'<p>Kami membaca <b>{n} set</b> Kertas 2 percubaan ({n1} set {y}, {n - n1} set {ys[-1]}) soalan demi soalan. Dalam bacaan kami, susunannya sama dalam semua {n} set: '
             f'<b>Soalan 1–2 dan 5–6 daripada Tingkatan 4, Soalan 3–4 dan 8–9 daripada Tingkatan 5</b> (Soalan 7 hampir selalu Tingkatan 5), dan lima soalan esei datang daripada lima bab berbeza.</p>'
             f'<div class="tblw"><table class="cmp k2q"><thead><tr><th>Soalan</th><th>Bahagian</th><th>Markah</th><th>Tingkatan</th><th class="l">Bab paling kerap ({n} set)</th></tr></thead><tbody>{rows}</tbody></table></div>'
             f'<h3>Bab yang paling kerap keluar sebagai esei (Bahagian B)</h3>'
-            f'<div class="tblw"><table class="cmp"><thead><tr><th class="l">Bab</th><th>{y} ({n1} set)</th><th>{ys[-1]} ({n - n1} set)</th><th>Jumlah</th></tr></thead><tbody>{er}</tbody></table></div>'
+            f'<div class="tblw"><table class="cmp"><thead><tr><th class="l">Bab</th><th>{y} ({n1} set)</th><th>{ys[-1]} ({n - n1} set)</th><th>Jumlah</th>{"<th>Setiap negeri dikira sekali</th>" if d.get("weighted") else ""}</tr></thead><tbody>{er}</tbody></table></div>'
+            f'<p class="muted">Kiraan ialah bilangan soalan esei (satu soalan = satu kali), bukan markah. {"Lajur akhir penting" if d.get("weighted") else "Perhatian"}: beberapa daerah negeri yang sama, contohnya enam kertas Johor 2026, hampir sama susunan babnya, jadi jumlah biasa memberi berat lebih kepada negeri itu.</p>'
             f'<h3>Pecahan markah</h3><p>Soalan struktur biasanya dipecahkan kepada 2 + 4 + 4 markah. Bagi esei 20 markah, pecahan paling kerap ialah '
-            + ", ".join(f'{p.replace("+", " + ")} ({v} daripada {5 * n} soalan)' for p, v in pat) + '. Bahagian akhir esei hampir selalu bernilai 8 markah.</p>'
-            f'<h3>Jenis soalan Kertas 1</h3><p>Dalam {k1["sets"]} set Kertas 1 ({ys[-1]}–{y}), {k1["n"]:,} ayat tanya dapat dibaca: '
+            + ", ".join(f'{p.replace("+", " + ")} ({v}×)' for p, v in pat) + f'. Kiraan ini daripada {5 * np} soalan esei dalam {np} set yang markahnya dapat dibaca penuh. Bahagian akhir esei hampir selalu bernilai 8 markah.</p>'
+            f'<h3>Jenis soalan Kertas 1</h3><p>Dalam {k1["sets"]} set Kertas 1 ({ys[-1]}–{y}), {k1["n"]:,} ayat tanya dapat dibaca daripada lebih kurang {40 * k1["sets"]:,} soalan: '
             + ", ".join(f"{E(a)} {b}%" for a, b in k1["types"]) + '. Soalan “mengapakah” dan “bagaimanakah” meminta sebab dan cara, bukan sekadar fakta.</p>'
-            f'<h3>Perbandingan negeri {y}: bab bagi setiap soalan Kertas 2</h3>'
+            f'<h3>Perbandingan negeri {y}: bab bagi setiap soalan Kertas 2</h3><p class="muted">Tekan nama set untuk terus ke kertas soalan. ✓ = ada fail skema jawapan. * = soalan menyentuh dua bab atau boleh dikira dalam bab lain.</p>'
             f'<div class="tblw"><table class="cmp"><thead><tr><th class="l">Negeri / sekolah</th>{"".join(f"<th>S{i + 1}</th>" for i in range(len(S[0]["q"])))}</tr></thead><tbody>{st}</tbody></table></div>'
             f'<h3>Cara guna untuk ulang kaji</h3><ul><li>Lihat jadual pertama untuk tahu bab yang biasa mengisi setiap nombor soalan, kemudian semak bab yang anda belum ulang kaji.</li>'
             f'<li>Cuba soalan yang sama nombornya daripada 3–4 negeri berturut-turut untuk melihat cara satu bab ditanya.</li><li>Jangan tinggalkan bab lain: jadual ini hanya tentang Kertas 2.</li></ul>'
-            f'<p class="muted">Kaedah: teks kertas dibaca dengan komputer (OCR), dipecahkan ikut markah, kemudian bab setiap soalan disemak satu demi satu. Hanya set yang jumlah markahnya tepat 140 (40 + 100) dikira; '
-            f'set lain dalam koleksi ini tidak dimasukkan kerana imbasannya kurang jelas. Sesetengah soalan menyentuh dua bab; kami memilih bab utama, dan pilihan bab ini belum disahkan oleh guru. T4 B5 = Tingkatan 4 Bab 5. Ini corak kertas percubaan, bukan ramalan soalan SPM. Disemak: 26 Disember 2026.</p></section>')
+            f'<p class="muted">Kaedah: teks kertas dibaca dengan komputer (OCR), dipecahkan ikut markah, kemudian bab setiap soalan dikelaskan satu demi satu dengan bantuan AI. ' + (f"Pecahan markah hanya menggunakan {np} set yang jumlah markahnya tepat 140 (40 + 100); {n - np} set lain imbasannya kurang jelas, jadi hanya babnya dikira. " if n > np else "Hanya set yang jumlah markahnya tepat 140 (40 + 100) dikira. ") +
+            f'Sesetengah soalan menyentuh dua bab; kami memilih bab utama, dan pilihan bab ini belum disahkan oleh guru. T4 B5 = Tingkatan 4 Bab 5. Ini corak kertas percubaan, bukan ramalan soalan SPM. Disemak: 27 Disember 2026.</p></section>')
 
 def cover(r):
     """What a set contains, from its button labels: ({"1","2",..} papers, has answers, question pages or 0 if unknown)."""
@@ -1392,7 +1493,8 @@ if NEXT_YEAR not in trial_years:
     page(path, f"Trial SPM {ny} — Soalan Percubaan SPM {ny} + Skema Jawapan (Bila Keluar?) | {SITE_NAME}", desc, "\n".join(body),
          crumbs=[("Utama", "/"), (f"Trial SPM {ny}", path)],
          lds=[{"@context": "https://schema.org", "@type": "WebPage", "name": h1, "description": desc, "url": SITE_URL + path, "inLanguage": "ms-MY", "dateModified": TODAY}, faq_ld(faqs)],
-         keywords=f"trial spm {ny}, soalan percubaan spm {ny}, skema jawapan percubaan spm {ny}, bila trial spm {ny} keluar, spm {ny}")
+         keywords=f"trial spm {ny}, soalan percubaan spm {ny}, skema jawapan percubaan spm {ny}, bila trial spm {ny} keluar, spm {ny}",
+         noindex=True)   # no papers yet: out of Google and the sitemap (27 Dec 2026). The real year page above is indexable again once the first approved paper exists
 else:
     NEXT_YEAR = None
 
@@ -1510,6 +1612,17 @@ os.makedirs(os.path.join(OUT, "admin"), exist_ok=True)
 json.dump({"rows": adm_rows, "subjects": [[s_[0], s_[1]] for s_ in subjects_live], "types": [[k, v[0]] for k, v in TYPES.items()],
            "years": sorted(adm_years, reverse=True), "states": [x for x in STATES if x in adm_states]},
           open(os.path.join(OUT, "admin", "rows.json"), "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
+_wait = [l for l in PENDING if l[0].strip().lower() not in ("ok", "x")]
+_done = [l for l in PENDING if l[0].strip().lower() in ("ok", "x")]
+open(os.path.join(OUT, "admin", "semakan.html"), "w", encoding="utf-8").write(
+    '<!doctype html><html lang="ms"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Semakan pautan baharu</title>'
+    '<style>body{font:16px/1.5 system-ui,sans-serif;max-width:900px;margin:0 auto;padding:16px}li{margin:10px 0}a{color:#0b6b63}small{color:#555}</style></head><body>'
+    f'<p><a href="./">← Admin</a></p><h1>Pautan baharu menunggu semakan: {len(_wait)}</h1>'
+    '<p>Pautan ini <b>belum ada di laman</b>. Buka halaman sumber, cari butang yang dinamakan, kemudian semak subjek, tahun, negeri, jawapan dan hak guna.</p>'
+    '<ol><li><a href="https://github.com/allite88/spmtrial/edit/main/data/pending.txt" target="_blank" rel="noopener">Buka daftar di GitHub</a>.</li><li>Cari kod yang sama. Tukar <b>?</b> kepada <b>ok</b> (terbit) atau <b>x</b> (tolak). Jangan padam baris.</li><li>Tekan Commit. Pautan “ok” terbit selepas kemas kini berikutnya berjaya.</li></ol>'
+    + ("<h2>Menunggu</h2><ol>" + "".join(f'<li><b>{E(t or "Pautan")}</b> — <a href="{E(pg)}" target="_blank" rel="noopener">halaman sumber</a><br><small>{E(dt)} · kod {E(c)}</small></li>' for _, c, dt, pg, t in _wait) + "</ol>" if _wait else "<p>Tiada pautan baharu.</p>")
+    + (f"<h2>Sudah diputuskan: {len(_done)}</h2><ul>" + "".join(f'<li>{"Diluluskan" if s_.strip().lower() == "ok" else "Ditolak"}: {E(t)} <small>{E(dt)} · kod {E(c)}</small></li>' for s_, c, dt, pg, t in _done) + "</ul>" if _done else "")
+    + "</body></html>")
 json.dump(QUIZ, open(os.path.join(OUT, "admin", "quiz_links.json"), "w", encoding="utf-8"), ensure_ascii=False)
 _ah = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "admin.html"), encoding="utf-8").read()
 _av = hashlib.sha1(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "admin.js"), "rb").read()).hexdigest()[:8]
