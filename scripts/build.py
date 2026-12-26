@@ -453,7 +453,9 @@ def page(path, title, desc, body, crumbs=None, lds=(), keywords="", noindex=Fals
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="{E(SITE_URL)}/og.png">
 <meta name="theme-color" content="#0f766e">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230f766e'/%3E%3Ctext x='16' y='22' font-size='14' font-family='Arial' font-weight='700' fill='white' text-anchor='middle'%3ESPM%3C/text%3E%3C/svg%3E">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/icon-180.png">
 <style>{CSS}</style>
 {('<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=%s" crossorigin="anonymous"></script>' % E(AD_CLIENT)) if AD_CLIENT else ''}
 {('<meta name="google-adsense-account" content="%s">' % E(AD_CLIENT)) if AD_CLIENT else ''}
@@ -1144,6 +1146,7 @@ for s in subjects_live:
 PUBLISHED = set(_read("published-pages.txt").split())   # addresses that have been online: a page never disappears just because it lost some links
 def slugify(x): return re.sub(r"[^a-z0-9]+", "-", x.lower()).strip("-")
 STATE_PAGES = defaultdict(list)   # year -> [(state, slug, n)]
+NO_PAGE = {}   # year -> links to states with too few papers for a page of their own (they jump to the paper on the year page)
 
 def collection_body(y, rows_by_subj, state=None):
     body = []
@@ -1199,8 +1202,9 @@ for y in trial_years:
     toc = "".join(f'<a href="#{s_[0]}">{E(s_[1])} <em>{sum(len(r["links"]) for r in rs)}</em></a>' for s_, rs in rows_by_subj)
     stl = "".join(f'<a href="{path}{sl}/">{E(st)} <em>{n}</em></a>' for st, sl, n in states_here)
     _own = {st for st, _, _ in states_here}     # states with a few papers have no page of their own: jump to them on this page
-    stl += "".join(f'<a href="#r-{E(next(r["rid"] for _, rs in rows_by_subj for r in rs if r["state"] == st))}">{E(st)} <em>{n}</em></a>'
+    _few = "".join(f'<a href="#r-{E(next(r["rid"] for _, rs in rows_by_subj for r in rs if r["state"] == st))}">{E(st)} <em>{n}</em></a>'
                    for st, n in sorted(st_count.items(), key=lambda x: -x[1]) if st not in _own)
+    stl += _few; NO_PAGE[y] = _few.replace('href="#', f'href="{path}#')
     body = [f"<h1>{E(h1)}</h1>",
             f'<p class="lead">Himpunan <strong>{total}</strong> pautan soalan percubaan (trial) SPM {y} untuk <strong>{len(rows_by_subj)}</strong> subjek'
             + (f' daripada <strong>{len(st_count)}</strong> negeri/institusi' if st_count else '') + f'. Dikemas kini {TODAY}.</p>',
@@ -1250,8 +1254,10 @@ for y in trial_years:
         sb.append(s_full)
         sb.append(f'<section class="sec"><h2>Negeri lain — Trial SPM {y}</h2><nav class="tabs wrapw">{others}</nav><p class="muted"><a href="{path}">← Semua negeri &amp; subjek Trial SPM {y}</a></p></section>')
         sb.append(ad("bottom"))
+        _st = [r for _, rs in rbs for r in rs if is_set(r)]; _an = sum(1 for r in _st if any(l["k"] == "ans" for l in r["links"]))
         sfaq = [(f"Ada skema jawapan untuk soalan percubaan SPM {y} {st}?",
-                 f"Ya, kebanyakan kertas percubaan SPM {y} {st} di halaman ini disertakan butang Jawapan / Skema berwarna hijau. Butang biru ialah kertas soalan."),
+                 (f"Ya, kebanyakan kertas percubaan SPM {y} {st} di halaman ini disertakan" if _an * 2 > len(_st) else f"Sebahagian sahaja: {_an} daripada {len(_st)} set percubaan SPM {y} {st} di halaman ini disertakan")
+                 + " butang Jawapan / Skema berwarna hijau. Butang biru ialah kertas soalan."),
                 (f"Subjek apa yang ada untuk trial SPM {st} {y}?", ", ".join(s_[1] for s_, _ in rbs) + ".")]
         sb.append('<section class="sec faq"><h2>Soalan Lazim</h2>' + "".join(f'<details><summary>{E(q)}</summary><p>{E(a)}</p></details>' for q, a in sfaq) + "</section>")
         page(spath, f"Soalan Percubaan SPM {y} {st} + Skema Jawapan (Trial SPM {st} {y})", sdesc, "\n".join(sb),
@@ -1425,7 +1431,7 @@ body = f"""
   <p class="muted">Bahasa Melayu · <a href="/zh/" hreflang="zh-Hans" lang="zh-Hans">中文：SPM 预考卷</a> · <a href="/en/" hreflang="en" lang="en">English: SPM trial papers</a></p>
 </section>
 {ad("top")}
-<section class="sec" id="negeri"><h2>Trial SPM {trial_years[0]} ikut negeri</h2><nav class="tabs wrapw">{''.join(f'<a href="/soalan-percubaan-spm-{trial_years[0]}/{sl}/">{E(st)} <em>{n}</em></a>' for st, sl, n in STATE_PAGES[trial_years[0]])}</nav></section>
+<section class="sec" id="negeri"><h2>Trial SPM {trial_years[0]} ikut negeri</h2><nav class="tabs wrapw">{''.join(f'<a href="/soalan-percubaan-spm-{trial_years[0]}/{sl}/">{E(st)} <em>{n}</em></a>' for st, sl, n in STATE_PAGES[trial_years[0]])}{NO_PAGE.get(trial_years[0], '')}</nav></section>
 <!--promo-->
 <section id="subjek" class="sec"><h2>Pilih subjek</h2>{''.join(cards)}</section>
 {ad("incontent")}
@@ -1539,7 +1545,8 @@ sm.append("</urlset>")
 open(os.path.join(OUT, "sitemap.xml"), "w").write("\n".join(sm))
 if AD_CLIENT:
     open(os.path.join(OUT, "ads.txt"), "w").write("google.com, %s, DIRECT, f08c47fec0942fa0\n" % AD_CLIENT.replace("ca-pub-", "pub-"))
-shutil.copy(os.path.join(os.path.dirname(os.path.abspath(__file__)), "og.png"), os.path.join(OUT, "og.png"))
+for _f in ("og.png", "favicon.ico", "icon-192.png", "icon-180.png"):   # real icon files: Google cannot use an icon written inside the page
+    shutil.copy(os.path.join(os.path.dirname(os.path.abspath(__file__)), _f), os.path.join(OUT, _f))
 _shp = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "shopee", "img")
 if os.path.isdir(_shp): shutil.copytree(_shp, os.path.join(OUT, "shopee", "img"), dirs_exist_ok=True)   # Shopee listing images
 if CFG.get("indexnow_key"):

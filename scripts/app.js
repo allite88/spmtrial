@@ -242,7 +242,7 @@ document.addEventListener("click",function(e){if(e.target.closest&&e.target.clos
   var muka=function(p){return Math.ceil(p/2)},helai=function(p){return Math.ceil(p/4)};
   var rm=function(sen){return "RM"+(sen/100).toFixed(2)};
   function find(id){for(var i=0;i<cart.length;i++)if(cart[i].id===id)return i;return -1}
-  function data(){if(!CT)CT=fetch(B+"/cetak.json").then(function(r){return r.ok?r.json():{}}).catch(function(){return{}}).then(function(j){D=j||{};cart=cart.filter(function(c){return D[c.id]});return D});return CT}
+  function data(){if(!CT)CT=fetch(B+"/cetak.json").then(function(r){return r.ok?r.json():{}}).catch(function(){return{}}).then(function(j){D=j||{};for(var k in D){cart=cart.filter(function(c){return D[c.id]});break}return D});return CT}   // file not loaded: keep the list
   function totals(){var m=0,h=0,n=0;cart.forEach(function(c){var r=D[c.id];if(!r)return;var any=0;r[2].forEach(function(f){if(c.f.indexOf(f[2])>-1){m+=muka(f[1]);h+=helai(f[1]);any=1}});n+=any});
     var ct=h*20,pos=!h||ct>=15000?0:600;return{n:n,m:m,h:h,ct:ct,pos:pos,tot:ct+pos}}
   function chip(b,id){var on=find(id)>-1;b.textContent=on?"✓ Dalam senarai cetak":"🖨 Cetak";b.classList.toggle("on",on)}
@@ -315,7 +315,9 @@ document.addEventListener("click",function(e){if(e.target.closest&&e.target.clos
   }
   function init(){
     var app=document.getElementById("ct-app");
-    data().then(function(){sv();rows();bar();if(app)page(app)});
+    // 238 KB: not loaded on pages without papers (home, /zh/, /en/, about…) unless there is a print list
+    if(app||cart.length||document.querySelector('.row[id^="r-"]')||/^s:/.test(document.body.getAttribute("data-pg")||""))
+      data().then(function(){sv();rows();bar();if(app)page(app)});
     if(!app)return;
     app.addEventListener("change",function(e){var x=e.target;if(!x.dataset||x.dataset.ci==null)return;var c=cart[+x.dataset.ci],f=x.dataset.f,i=c.f.indexOf(f);
       if(x.checked&&i<0)c.f.push(f);if(!x.checked&&i>-1)c.f.splice(i,1);sv();page(app)});
@@ -325,5 +327,5 @@ document.addEventListener("click",function(e){if(e.target.closest&&e.target.clos
       else if(t.id==="ct-wa")order(t,document.getElementById("ct-msg"))});
   }
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init);else init();
-  window.addEventListener("storage",function(e){if(e.key===K){cart=ld();bar()}});
+  window.addEventListener("storage",function(e){if(e.key===K){cart=ld();data().then(bar)}});
 })();

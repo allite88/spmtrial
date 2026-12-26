@@ -2,10 +2,12 @@
 Y0 = trial_years[0]
 _states_txt = ", ".join(st for st, _, _ in STATE_PAGES[Y0][:12]) or "Johor, Selangor, Kedah, MRSM, SBP"
 
-def _art(path, title, desc, h1, html_body, crumbs, faqs=None, kw=""):
+def _art(path, title, desc, h1, html_body, crumbs, faqs=None, kw="", kind="Article"):
     lds = [{"@context": "https://schema.org", "@type": "Article", "headline": h1, "description": desc, "inLanguage": "ms-MY",
             "datePublished": "2026-11-08", "dateModified": TODAY, "author": {"@type": "Organization", "name": SITE_NAME, "url": SITE_URL + "/"},
             "publisher": {"@type": "Organization", "name": SITE_NAME, "url": SITE_URL + "/"}, "mainEntityOfPage": SITE_URL + path}]
+    if kind != "Article":   # about, contact and privacy are not articles
+        lds = [{"@context": "https://schema.org", "@type": kind, "name": h1, "description": desc, "url": SITE_URL + path, "inLanguage": "ms-MY", "dateModified": TODAY, "isPartOf": WEB, "about": ORG, "publisher": ORG}]
     body = f'<article class="prose"><h1>{E(h1)}</h1>{html_body}</article>'
     if faqs:
         lds.append(faq_ld(faqs))
@@ -58,6 +60,7 @@ _art("/panduan-trial-spm/", f"Panduan Trial SPM {Y0}: Cara Guna Soalan Percubaan
      kw=f"trial spm, apa itu trial spm, cara jawab soalan percubaan spm, tips trial spm {Y0}")
 
 # ---- Tentang
+_LF = json.load(open(os.path.join(ROOT, "data", "label-fixes.json"), encoding="utf-8"))
 _art("/tentang/", f"Tentang Kami | {SITE_NAME}", f"Tentang {SITE_NAME}: direktori percuma pautan soalan percubaan (trial) SPM, soalan sebenar, nota dan buku teks.",
      f"Tentang {SITE_NAME}", f"""
 <p>{E(SITE_NAME)} ialah direktori percuma yang menyusun pautan bahan ulang kaji SPM — soalan percubaan (trial) SPM beserta skema jawapan, soalan sebenar SPM, nota ringkas, latihan dan buku teks KSSM Tingkatan 4 dan 5 — supaya pelajar boleh mencarinya dengan cepat <strong>ikut subjek, tahun dan negeri</strong>.</p>
@@ -66,8 +69,8 @@ _art("/tentang/", f"Tentang Kami | {SITE_NAME}", f"Tentang {SITE_NAME}: direktor
 <h2>Apa yang kami semak — dan apa yang tidak</h2>
 <ul>
 <li><strong>Fail masih wujud:</strong> program kami menyemak sama ada fail Google Drive masih ada. Fail yang telah dipadam oleh pemiliknya tidak dipaparkan.</li>
-<li><strong>Subjek, tahun dan negeri:</strong> disusun secara automatik mengikut nama kertas yang diberi oleh sumber asal.</li>
-<li><strong>Kami tidak membuka dan membaca setiap kertas.</strong> Kesilapan label boleh berlaku, jadi semak muka depan kertas sebelum menjawab. Jika salah, sila beritahu kami.</li>
+<li><strong>Subjek, tahun dan negeri:</strong> disusun secara automatik mengikut nama kertas yang diberi oleh sumber asal. Untuk kertas percubaan 2023–2026, kami juga menyemak muka depan fail.</li>
+<li><strong>Kami tidak membaca isi setiap kertas</strong>, dan kertas sebelum 2023 belum disemak satu per satu. Kesilapan label boleh berlaku, jadi semak muka depan kertas sebelum menjawab. Jika salah, sila beritahu kami.</li>
 </ul>
 <h2>Cara kami mengira</h2>
 <ul>
@@ -77,6 +80,7 @@ _art("/tentang/", f"Tentang Kami | {SITE_NAME}", f"Tentang {SITE_NAME}: direktor
 </ul>
 <h2 id="pembetulan">Rekod pembetulan</h2>
 <ul>
+<li><strong>26 Disember 2026:</strong> selepas membaca muka depan fail percubaan 2023–2026 yang boleh dibuka, nama {sum(1 for v in _LF.values() if v.get("t"))} butang dibetulkan dan {sum(1 for v in _LF.values() if not v.get("t"))} fail yang berada di baris yang salah atau berulang dibuang.</li>
 <li><strong>25 Disember 2026:</strong> {len(DEAD)} fail yang telah dipadam oleh pemiliknya dibuang daripada senarai. Beberapa kertas soalan sebenar yang tersenarai sebagai percubaan dipindahkan ke bahagian yang betul. Halaman 2018 kini menyatakan dengan jelas bahawa ia hanya ada dua subjek.</li>
 </ul>
 <p>Jumpa kesilapan? <a data-lapor href="mailto:{E(CONTACT)}?subject=Pembetulan%20SPMTrial">Hantar e-mel</a> dengan nama kertas dan alamat halaman.</p>
@@ -85,7 +89,7 @@ _art("/tentang/", f"Tentang Kami | {SITE_NAME}", f"Tentang {SITE_NAME}: direktor
 <h2>Iklan, servis cetak dan kuiz</h2>
 <p>Ruang bertanda <strong>Iklan · Penaja</strong> ialah iklan berbayar. Kami juga menawarkan <a href="/cetak/">servis cetak dan pos</a> berbayar; memuat turun kertas sendiri tetap percuma. Butang <strong>Allite</strong> membuka kuiz di laman latihan rakan kami.</p>
 <p>Pendapatan ini membantu laman ini kekal percuma untuk pelajar. Lihat <a href="/privasi/">Dasar Privasi</a> untuk maklumat tentang kuki dan iklan.</p>""",
-     [("Utama", "/"), ("Tentang Kami", "/tentang/")])
+     [("Utama", "/"), ("Tentang Kami", "/tentang/")], kind="AboutPage")
 
 # ---- Hubungi
 _art("/hubungi/", f"Hubungi Kami | {SITE_NAME}", f"Hubungi {SITE_NAME} untuk cadangan, laporan pautan rosak atau permintaan pemadaman bahan.",
@@ -93,7 +97,7 @@ _art("/hubungi/", f"Hubungi Kami | {SITE_NAME}", f"Hubungi {SITE_NAME} untuk cad
 <p>Ada cadangan, pautan yang rosak, atau anda pemilik bahan yang mahu pautan dibuang? E-mel kami:</p>
 <p class="big"><a href="mailto:{E(CONTACT)}">{E(CONTACT)}</a></p>
 <p>Sila sertakan alamat halaman (URL) dan butiran pautan berkenaan. Kami biasanya membalas dalam 3 hari bekerja.</p>""",
-     [("Utama", "/"), ("Hubungi", "/hubungi/")])
+     [("Utama", "/"), ("Hubungi", "/hubungi/")], kind="ContactPage")
 
 # ---- Privasi (required by AdSense)
 _art("/privasi/", f"Dasar Privasi | {SITE_NAME}", f"Dasar privasi {SITE_NAME}: kuki, iklan Google AdSense dan data yang dikumpul.",
@@ -122,4 +126,4 @@ _art("/privasi/", f"Dasar Privasi | {SITE_NAME}", f"Dasar privasi {SITE_NAME}: k
 <p>Laman ini ditujukan untuk pelajar sekolah menengah. Kami tidak sengaja mengumpul maklumat peribadi daripada sesiapa pun.</p>
 <h2>Hubungi</h2>
 <p>Soalan tentang dasar ini: <a href="mailto:{E(CONTACT)}">{E(CONTACT)}</a>.</p>""",
-     [("Utama", "/"), ("Dasar Privasi", "/privasi/")])
+     [("Utama", "/"), ("Dasar Privasi", "/privasi/")], kind="WebPage")
