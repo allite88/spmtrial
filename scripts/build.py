@@ -854,6 +854,45 @@ def topic_freq(slug, name):
             f'yang kata kuncinya paling banyak muncul di halaman itu, dan peratus ialah bahagian halaman soalan bagi bab tersebut. '
             f'Halaman muka depan, rumus dan jadual tidak dikira. Ini anggaran kekerapan dalam kertas percubaan, bukan ramalan soalan SPM.</p></section>')
 
+try:
+    K2MAP = json.load(open(os.path.join(ROOT, "data", "k2-map.json"), encoding="utf-8"))   # question-by-question reading of Kertas 2, chapters checked by hand
+except Exception:
+    K2MAP = {}
+
+def k2_map(slug, name):
+    """Which chapter each Kertas 2 question comes from, set by set (only sets whose marks add up to the full paper are used)."""
+    d = K2MAP.get(slug)
+    if not d or not d.get("ok"): return ""
+    S, T = d["sets"], d["titles"]; n = len(S); ys = sorted({z["y"] for z in S}, reverse=True); y = ys[0]
+    code = lambda c: "T%s B%s" % tuple(c.split("-"))
+    per = lambda i, rs: Counter(z["q"][i] for z in rs)
+    def top(i): return "; ".join(f"{E(T[c])} ({code(c)}) — {v} set" for c, v in per(i, S).most_common(3))
+    rows = "".join(f'<tr><td>{i + 1}</td><td>{"A — struktur" if i < 4 else "B — esei"}</td><td>{10 if i < 4 else 20}</td>'
+                   f'<td>{"/".join(sorted({"T" + z["q"][i][0] for z in S}))}</td><td class="l">{top(i)}</td></tr>' for i in range(len(S[0]["q"])))
+    es = Counter(c for z in S for c in z["q"][4:]); es1 = Counter(c for z in S if z["y"] == y for c in z["q"][4:])
+    n1 = sum(z["y"] == y for z in S)
+    er = "".join(f'<tr><td class="l">{E(T[c])} ({code(c)})</td><td>{es1[c]}</td><td>{es[c] - es1[c]}</td><td>{es[c]}</td></tr>' for c, _ in es.most_common(8))
+    st = "".join(f'<tr><td class="l">{E(z["st"])}</td>' + "".join(f'<td title="{E(T[c])}">{code(c)}</td>' for c in z["q"]) + "</tr>"
+                 for z in sorted((z for z in S if z["y"] == y), key=lambda z: z["st"]))
+    pat = Counter(p for z in S for p in z["pat"][4:]).most_common(3)
+    k1 = d["k1"]
+    return (f'<section class="sec mx" id="analisis-k2"><style>#analisis-k2 .cmp .l{{text-align:left;white-space:normal;min-width:210px}}#analisis-k2{{scroll-margin-top:140px}}#analisis-k2 h3{{margin-top:22px}}@media(max-width:640px){{#analisis-k2 .tblw{{max-height:none}}#analisis-k2 .k2q :is(th,td):is(:nth-child(2),:nth-child(3),:nth-child(4)){{display:none}}#analisis-k2 .cmp .l{{min-width:150px}}}}</style><h2>Analisis Kertas 2 Trial {E(name)}: soalan mana, bab mana ({ys[-1]}–{y})</h2>'
+            f'<p>Kami membaca <b>{n} set</b> Kertas 2 percubaan ({n1} set {y}, {n - n1} set {ys[-1]}) soalan demi soalan. Susunannya sangat tetap dalam semua {n} set: '
+            f'<b>Soalan 1–2 dan 5–6 daripada Tingkatan 4, Soalan 3–4 dan 8–9 daripada Tingkatan 5</b> (Soalan 7 hampir selalu Tingkatan 5), dan lima soalan esei datang daripada lima bab berbeza.</p>'
+            f'<div class="tblw"><table class="cmp k2q"><thead><tr><th>Soalan</th><th>Bahagian</th><th>Markah</th><th>Tingkatan</th><th class="l">Bab paling kerap ({n} set)</th></tr></thead><tbody>{rows}</tbody></table></div>'
+            f'<h3>Bab yang paling kerap keluar sebagai esei (Bahagian B)</h3>'
+            f'<div class="tblw"><table class="cmp"><thead><tr><th class="l">Bab</th><th>{y} ({n1} set)</th><th>{ys[-1]} ({n - n1} set)</th><th>Jumlah</th></tr></thead><tbody>{er}</tbody></table></div>'
+            f'<h3>Pecahan markah</h3><p>Soalan struktur biasanya dipecahkan kepada 2 + 4 + 4 markah. Bagi esei 20 markah, pecahan paling kerap ialah '
+            + ", ".join(f'{p.replace("+", " + ")} ({v} daripada {5 * n} soalan)' for p, v in pat) + '. Bahagian akhir esei hampir selalu bernilai 8 markah.</p>'
+            f'<h3>Jenis soalan Kertas 1</h3><p>Dalam {k1["sets"]} set Kertas 1 ({ys[-1]}–{y}), {k1["n"]:,} ayat tanya dapat dibaca: '
+            + ", ".join(f"{E(a)} {b}%" for a, b in k1["types"]) + '. Soalan “mengapakah” dan “bagaimanakah” meminta sebab dan cara, bukan sekadar fakta.</p>'
+            f'<h3>Perbandingan negeri {y}: bab bagi setiap soalan Kertas 2</h3>'
+            f'<div class="tblw"><table class="cmp"><thead><tr><th class="l">Negeri / sekolah</th>{"".join(f"<th>S{i + 1}</th>" for i in range(len(S[0]["q"])))}</tr></thead><tbody>{st}</tbody></table></div>'
+            f'<h3>Cara guna untuk ulang kaji</h3><ul><li>Lihat jadual pertama untuk tahu bab yang biasa mengisi setiap nombor soalan, kemudian semak bab yang anda belum ulang kaji.</li>'
+            f'<li>Cuba soalan yang sama nombornya daripada 3–4 negeri berturut-turut untuk melihat cara satu bab ditanya.</li><li>Jangan tinggalkan bab lain: jadual ini hanya tentang Kertas 2.</li></ul>'
+            f'<p class="muted">Kaedah: teks kertas dibaca dengan komputer (OCR), dipecahkan ikut markah, kemudian bab setiap soalan disemak satu demi satu. Hanya set yang jumlah markahnya tepat 140 (40 + 100) dikira; '
+            f'set lain dalam koleksi ini tidak dimasukkan kerana imbasannya kurang jelas. Sesetengah soalan menyentuh dua bab; kami memilih bab utama, dan pilihan bab ini belum disahkan oleh guru. T4 B5 = Tingkatan 4 Bab 5. Ini corak kertas percubaan, bukan ramalan soalan SPM. Disemak: 26 Disember 2026.</p></section>')
+
 def cover(r):
     """What a set contains, from its button labels: ({"1","2",..} papers, has answers, question pages or 0 if unknown)."""
     ks = set(); pg = 0; unknown = False
@@ -1113,6 +1152,7 @@ for s in subjects_live:
     if store[slug].get("percubaan"): body.append(study_guide(slug, name))
     body.append(exam_format(slug, name))
     body.append(topic_freq(slug, name))
+    if slug in K2MAP: body.append(k2_map(slug, name))
     body.append(paper_compare(slug, name))
     body.append(topic_list(slug, name))
     body.append('<section class="sec faq"><h2>Soalan Lazim</h2>' + "".join(
