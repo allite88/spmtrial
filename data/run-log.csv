@@ -1,0 +1,2 @@
+utc,where,state,meaning,pages,failed_pages,new_links,removed_links,note
+2026-12-27 22:01:30,github,FALLBACK,"source could not be read, site rebuilt from old data",,,,,hub page: HTTPError: HTTP Error 403: Forbidden
