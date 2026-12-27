@@ -676,12 +676,41 @@ def allite_links(r):
         if u.startswith("http"): out.append({"t": name, "u": u, "k": "allite c-step"})
     return out
 
+def is_set(r):
+    """A real paper set: has a question paper, alone or in one file with its answers ("Kertas 1, 2 + Jawapan").
+    Not a set: answers only, Google Form quizzes, tips / notes rows that sit among the papers."""
+    return any(l["k"] == "paper" or (l["k"] == "ans" and re.match(r"^(?:Kertas|Paper|Soalan)\b", l["t"], re.I)) for l in r["links"])
+
+PAPER_NO = re.compile(r"\b(?:Kertas|Paper|K|P)\s*([1-5](?:(?:\s*(?:,|&|dan|\+|/)\s*|\s+)(?:Kertas|Paper|K|P)?\s*[1-5]\b)*)", re.I)
+def _nos(t): return {int(x) for m in PAPER_NO.findall(t) for x in re.findall(r"[1-5]", m)}
+def paper_facts(r):
+    """What a trial row holds, read from its own buttons: (paper numbers, answer status, numbers with a scheme).
+    Status: lengkap = every paper has a scheme · sebahagian = only some · ada = a scheme without a paper number · tiada = none."""
+    ps, an, loose = set(), set(), False
+    for l in r["links"]:
+        t = l.get("full") or l["t"]
+        if l["k"] == "paper" or (l["k"] == "ans" and re.match(r"^(?:Kertas|Paper|Soalan)\b", t, re.I)): ps |= _nos(t)
+        if l["k"] == "ans":
+            n = _nos(t); an |= n; loose = loose or not n
+    st = "tiada" if not an and not loose else "ada" if loose or not ps else "lengkap" if ps <= an else "sebahagian"
+    return sorted(ps), st, sorted(an)
+
+def paper_name(r, name, disp):
+    """The full name of a trial set, in words a student searches: (name, papers)."""
+    ps, st, an = paper_facts(r)
+    k = "Kertas " + ", ".join(map(str, ps)) if ps else "Kertas soalan"
+    k += {"tiada": " (tiada skema)", "sebahagian": " + skema jawapan K" + ", K".join(map(str, [x for x in an if x in ps])) + " sahaja"}.get(st, " + skema jawapan")
+    if st == "sebahagian" and not [x for x in an if x in ps]: k = k.split(" + ")[0] + " + skema jawapan"
+    return f"Percubaan SPM {name} {r['year']}" + (f" {disp}" if disp else ""), k
+
+TRIAL = set()   # rows that are a real trial set with a year
 _twin = {}
 def mark_twins():
     g = defaultdict(list)
     for s_ in store:
         for b in store[s_].get("percubaan", []):
             for r in b["rows"]:
+                if r["year"] and r.get("rid") and is_set(r) and not re.match(r"\s*koleksi\b", r["label"] or "", re.I) and (r["state"] or not re.search(r"\b(?:koleksi|bab|topik|modul|tingkatan|t[45])\b", f'{r["label"]} {r["ctx"]}', re.I)): TRIAL.add(r["rid"])   # collections by topic are not a trial set
                 lab = (r["label"] or r["ctx"] or "").strip(" :").lower()
                 if lab and r["year"]: g[(s_, r["year"], r["ctx"], lab)].append(r)
     for rs in g.values():
@@ -699,8 +728,13 @@ def row_html(r, subj, year_ctx=None, show_label=None):
     al = allite_links(r)
     if al:   # same line as the paper buttons: insert inside the buttons container
         lh = lh[:-len("</div>")] + chips(al) + "</div>"
-    return '<div class="row" id="r-%s"%s><div class="rl" title="%s">%s</div>%s</div>' % (
-        E(r.get("rid", "")), attrs, E(label), E(disp) if disp else "&nbsp;", lh)
+    sub = ""
+    if r.get("rid") in TRIAL:   # the full name in plain sight, and on every button for screen readers
+        full, k = paper_name(r, SUBJ[subj][1], strip_label(label, subj, r["year"]) + _twin.get(r.get("rid"), ""))
+        sub = f'<small>Percubaan SPM {E(SUBJ[subj][1])} {r["year"]} · {E(k)}</small>'
+        lh = re.sub(r'(<a class="c c-(?:paper|ans)"[^>]*? title="([^"]*)")>([^<]*)<', lambda m: f'{m.group(1)} aria-label="{m.group(3)} — {E(full)}">{m.group(3)}<', lh)
+    return '<div class="row" id="r-%s"%s><div class="rl" title="%s">%s%s</div>%s</div>' % (
+        E(r.get("rid", "")), attrs, E(label), E(disp) if disp else "&nbsp;", sub, lh)
 
 def render_generic(blocks, subj):
     """Render blocks from source pages: heading per source, sub-heading per h2/h3/ctx change."""
@@ -754,11 +788,6 @@ SCI = {"biologi", "fizik", "kimia", "sains", "sains-tambahan", "sains-komputer",
 MATH = {"matematik", "addmath"}
 LANG_ESSAY = {"bm", "bi", "bahasa-cina", "bahasa-tamil", "bahasa-arab", "bahasa-iban", "est", "kmk", "kesusasteraan-cina", "kesusasteraan-tamil"}
 HUM = {"sejarah", "geografi", "ekonomi", "perniagaan", "prinsip-perakaunan", "pendidikan-moral", "pendidikan-islam", "tasawwur-islam"}
-
-def is_set(r):
-    """A real paper set: has a question paper, alone or in one file with its answers ("Kertas 1, 2 + Jawapan").
-    Not a set: answers only, Google Form quizzes, tips / notes rows that sit among the papers."""
-    return any(l["k"] == "paper" or (l["k"] == "ans" and re.match(r"^(?:Kertas|Paper|Soalan)\b", l["t"], re.I)) for l in r["links"])
 
 def trial_stats(slug):
     """Facts computed from the links themselves (so they are always true): latest year, sets, states, answer coverage, papers."""
@@ -1301,13 +1330,6 @@ def collection_body(y, rows_by_subj, state=None):
 # older state pages that are really in Google's index (Search Console → URL Inspection, 2026-12-25): do not throw them out
 KEEP_INDEXED = {f"/soalan-percubaan-spm-{x}/" for x in ("2022/terengganu", "2023/pahang")}
 
-def name_buttons(html_, prefix):
-    """State pages: every paper button says in full what it opens (screen readers, and anything that reads links without the row)."""
-    def row(m):
-        lab = m.group(2)
-        return m.group(1) + re.sub(r'(<a class="c c-(?:paper|ans)"[^>]*?) title="([^"]*)"', lambda a: f'{a.group(1)} title="{a.group(2)}" aria-label="{a.group(2)} — {prefix} {lab}"', m.group(3))
-    return re.sub(r'(<div class="rl" title="([^"]*)">)(.*?</div></div>)', row, html_, flags=re.S)
-
 def year_summary(y, rows_by_subj, st_count):
     rows_by_subj = [(s_, [r for r in rs if is_set(r)]) for s_, rs in rows_by_subj]
     sets = sum(len(rs) for _, rs in rows_by_subj)
@@ -1391,7 +1413,7 @@ for y in trial_years:
               f'<nav class="tabs wrapw" aria-label="Subjek">' + "".join(f'<a href="#{s_[0]}">{E(s_[1])}</a>' for s_, _ in rbs) + "</nav>",
               '<div class="filters" data-filters><input type="search" placeholder="Tapis (cth: kimia, kertas 2, jawapan)" aria-label="Tapis"><span class="fcount" data-fcount></span></div>',
               ad("top")]
-        sb += [name_buttons(x, "Trial SPM") for x in collection_body(y, rbs, state=st)]
+        sb += collection_body(y, rbs, state=st)
         sb.append(s_full)
         sb.append(f'<section class="sec"><h2>Negeri lain — Trial SPM {y}</h2><nav class="tabs wrapw">{others}</nav><p class="muted"><a href="{path}">← Semua negeri &amp; subjek Trial SPM {y}</a></p></section>')
         sb.append(ad("bottom"))
@@ -1594,6 +1616,7 @@ page("/", f"Soalan Percubaan SPM (Trial SPM) {trial_years[-1]}–{trial_years[0]
                 faq_ld(home_faqs)],
      keywords=f"soalan percubaan spm {trial_years[0]}, trial spm, skema jawapan spm, soalan sebenar spm, nota spm, buku teks tingkatan 4, buku teks tingkatan 5")
 
+LINKS_CHECKED = max(json.loads(_read("dead-links.json") or "{}").values(), default="")   # day the Drive files were last opened one by one
 # ---- admin (hidden, noindex): every row with its source links + Allite quiz inputs
 adm_rows, adm_years, adm_states = [], set(), set()
 for s_ in subjects_live:
@@ -1606,6 +1629,10 @@ for s_ in subjects_live:
                                  "st": r["state"] or "", "l": (ctx + " › " + lab) if ctx and ctx != lab else lab,
                                  "src": r.get("src", ""), "p": BASE + "/spm/%s/" % s_[0],
                                  "k": [[l["t"], l["u"], l["k"]] for l in r["links"]]})
+                # for the owner only (this file is behind the login): one clean record per set
+                if r["rid"] in TRIAL:
+                    ps, a_, _ = paper_facts(r)
+                    adm_rows[-1].update(kertas=ps, skema=a_, semak=LINKS_CHECKED, hak="milik sendiri" if r.get("own") else "belum disahkan")
                 if r["year"]: adm_years.add(r["year"])
                 if r["state"]: adm_states.add(r["state"])
 os.makedirs(os.path.join(OUT, "admin"), exist_ok=True)

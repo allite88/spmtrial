@@ -220,7 +220,7 @@ if(box){
 // analytics: count which papers students open (shows up in GA4 as event "buka_fail")
 document.addEventListener("click",function(e){
   var a=e.target.closest&&e.target.closest("a.c");if(!a||typeof gtag!=="function")return;
-  var row=a.closest(".row"),lab=row&&row.querySelector(".rl")?row.querySelector(".rl").textContent.trim():"";
+  var row=a.closest(".row"),lab=row&&row.querySelector(".rl")?(row.querySelector(".rl").firstChild||row).textContent.trim():"";
   gtag("event","buka_fail",{jenis:a.className.replace(/.*c-(\w+).*/,"$1"),label:(lab+" | "+a.textContent.trim()).slice(0,100),halaman:location.pathname});
   // paper / scheme / practice opens per set; "paired" = question paper and its scheme of one set opened in the same visit (once per set)
   var id=row&&row.id?row.id.slice(2):"";if(!id)return;
