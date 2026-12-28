@@ -1168,6 +1168,63 @@ def paper_compare(slug, name):
             f'<div class="tblw"><table class="cmp"><thead><tr><th>Negeri / sekolah</th><th>Kertas 1 (ms)</th><th>Kertas 2 (ms)</th><th>Jawapan</th></tr></thead>'
             f'<tbody>{tr}</tbody></table></div><p class="muted">Halaman dikira terus daripada fail PDF. "–" bermaksud kertas itu tiada dalam set atau tidak dapat dikira.</p></section>')
 
+# ---- SPM 2026 papers moved to 11-18 January 2027. Checked 28 Dec 2026 against the Examination Board's timetable (LP/SPM/2026PS).
+# Everything below leaves the site by itself at the first build after 18 January 2027.
+JAN_URL = "https://lp.moe.gov.my/index.php/jw-spm/1468-jadual-waktu-peperiksaan-sijil-pelajaran-malaysia-tahun-2026-penjadualan-semula"
+JAN = [("matematik", 2, "1449/2", "Isnin, 11 Januari 2027", "8:15 pagi – 10:45 pagi", "2 jam 30 minit", "semula"),
+       ("sains", 1, "1511/1", "Selasa, 12 Januari 2027", "8:15 pagi – 9:30 pagi", "1 jam 15 minit", "tangguh"),
+       ("fizik", 1, "4531/1", "Selasa, 12 Januari 2027", "8:15 pagi – 9:30 pagi", "1 jam 15 minit", "tangguh"),
+       ("sains", 2, "1511/2", "Selasa, 12 Januari 2027", "10:30 pagi – 1:00 tengah hari", "2 jam 30 minit", "tangguh"),
+       ("sejarah", 1, "1249/1", "Rabu, 13 Januari 2027", "8:15 pagi – 9:15 pagi", "1 jam", "semula"),
+       ("perniagaan", 2, "3766/2", "Rabu, 13 Januari 2027", "10:45 pagi – 1:00 tengah hari", "2 jam 15 minit", "semula"),
+       ("biologi", 1, "4551/1", "Isnin, 18 Januari 2027", "8:15 pagi – 9:30 pagi", "1 jam 15 minit", "semula"),
+       ("biologi", 2, "4551/2", "Isnin, 18 Januari 2027", "10:45 pagi – 1:15 tengah hari", "2 jam 30 minit", "semula")]
+if REAL_TODAY > "2027-01-18": JAN = []
+JAN_WHY = {"semula": "perlu diduduki semula", "tangguh": "ditangguhkan daripada tarikh asal"}
+JAN_CSS = ('<style>.jan .tblw{overflow-x:auto}.jan table{border-collapse:collapse;width:100%;font-size:14px;margin:8px 0}.jan th,.jan td{padding:7px 9px 7px 0;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}'
+           '.jan summary{cursor:pointer;font-weight:600;padding:9px 0}.jan .c{margin:0 6px 5px 0;white-space:nowrap}.jan p{margin:8px 0;font-size:14.5px}</style>')
+
+def jan_sets(slug, k):
+    """2026 trial sets that hold paper k: [(row, its question buttons, its answer buttons)]."""
+    out = []
+    for b in store[slug].get("percubaan", []):
+        for r in b["rows"]:
+            if r["year"] != 2026 or r.get("rid") not in TRIAL: continue
+            nos = lambda l: _nos(l.get("full") or l["t"])
+            q = [l for l in r["links"] if k in nos(l) and (l["k"] == "paper" or (l["k"] == "ans" and re.match(r"^(?:Kertas|Paper|Soalan)\b", l["t"], re.I)))]
+            if q: out.append((r, q, [l for l in r["links"] if l["k"] == "ans" and l not in q and (k in nos(l) or not nos(l))]))
+    return out
+
+def jan_ans(rs): return sum(1 for _, q, a in rs if a or any(l["k"] == "ans" for l in q))
+
+def jan_box(slug, name):
+    """Subject page: date and time of the January paper, then the matching 2026 trial papers with their answers."""
+    ps = [x for x in JAN if x[0] == slug]
+    if not ps: return ""
+    out = [f'<section class="tldr jan" id="januari-2027">{JAN_CSS}<h2>SPM 2026 {E(name)}: peperiksaan Januari 2027</h2><ul>']
+    out += [f'<li><b>{E(name)} Kertas {k} ({code})</b>: {day}, {tm} ({dur}). Kertas ini {JAN_WHY[why]}.</li>' for _, k, code, day, tm, dur, why in ps]
+    out.append(f'</ul><p>Sumber: <a href="{JAN_URL}" target="_blank" rel="noopener">jadual penjadualan semula Lembaga Peperiksaan</a>. Semak juga dengan sekolah anda.</p>')
+    for _, k, *_x in ps:
+        rs = jan_sets(slug, k)
+        if not rs: continue
+        rows = "".join('<tr><th scope="row"><a href="#r-%s">%s</a></th><td>%s</td><td>%s</td></tr>' % (
+            E(r["rid"]), E(set_name(r, slug) + _twin.get(r["rid"], "")), chips(q), chips(a) or ("Dalam fail yang sama" if any(l["k"] == "ans" for l in q) else "Belum ada")) for r, q, a in rs)
+        out.append(f'<details><summary>Latihan: {len(rs)} set percubaan 2026 {E(name)} Kertas {k} ({jan_ans(rs)} ada skema jawapan)</summary><div class="tblw"><table>'
+                   f'<thead><tr><th>Negeri / sekolah</th><th>Kertas {k}</th><th>Skema jawapan</th></tr></thead><tbody>{rows}</tbody></table></div></details>')
+    out.append('<p class="muted">Ini kertas percubaan negeri dan sekolah untuk latihan, bukan soalan ramalan.</p></section>')
+    return "".join(out)
+
+def jan_home():
+    if not JAN: return ""
+    rows = "".join(f'<tr><td>{day.replace(" Januari 2027", " Jan")}<br>{tm}</td><th scope="row"><a href="/spm/{sl}/#januari-2027">{E(SUBJ[sl][1])} Kertas {k}</a></th><td>{len(jan_sets(sl, k))} set, {jan_ans(jan_sets(sl, k))} ada skema</td></tr>' for sl, k, code, day, tm, dur, why in JAN)
+    return (f'<section class="tldr jan" id="januari-2027">{JAN_CSS}<h2>SPM 2026: 8 kertas pada 11–18 Januari 2027</h2><div class="tblw"><table><thead><tr><th>Tarikh dan masa</th><th>Kertas</th><th>Percubaan 2026</th></tr></thead><tbody>{rows}</tbody></table></div>'
+            f'<p>Tekan nama kertas untuk buka soalan percubaan 2026 dan skema jawapannya. Sumber tarikh: <a href="{JAN_URL}" target="_blank" rel="noopener">Lembaga Peperiksaan</a>.</p></section>')
+
+def jan_faq(slug, name):
+    ps = [x for x in JAN if x[0] == slug]
+    return [(f"Bilakah peperiksaan SPM 2026 {name} yang dijadualkan semula?",
+             "; ".join(f"{name} Kertas {k} ({code}): {day}, {tm}" for _, k, code, day, tm, *_x in ps) + ". Tarikh ini daripada jadual penjadualan semula Lembaga Peperiksaan.")] if ps else []
+
 def summary_box(slug, name, en):
     t = trial_stats(slug)
     if not t: return ""
@@ -1232,7 +1289,7 @@ def subj_faq(slug):
                      "catat kesilapan ikut topik, kemudian cuba kertas dari negeri lain dan akhir sekali soalan sebenar SPM."))
     faqs.append(("Perlukah saya mendaftar atau membayar untuk muat turun?",
                  "Tidak. Semua pautan ialah fail yang dikongsi secara awam oleh pemilik asal. Ia dibuka terus di Google Drive atau laman asal tanpa pendaftaran."))
-    return faqs, yrs, states
+    return jan_faq(slug, name) + faqs, yrs, states
 
 for s in subjects_live:
     slug, name, en, cat = s[0], s[1], s[2], s[3]
@@ -1254,7 +1311,7 @@ for s in subjects_live:
             + (f'soalan percubaan dari <strong>{yrs[-1]}</strong> hingga <strong>{yrs[0]}</strong>' if yrs else 'bahan rujukan')
             + (f' daripada {len(states)} negeri/institusi' if states else '')
             + '. Klik butang untuk buka fail terus. <span class="legend"><i class="c c-paper">Kertas</i><i class="c c-ans">Jawapan</i><i class="c c-quiz">Kuiz online</i><i class="c c-doc">Bahan</i></span></p>',
-            summary_box(slug, name, en),
+            jan_box(slug, name) + summary_box(slug, name, en),
             missing_note(slug, name),
             state_index(slug, name),
             f'<nav class="tabs" aria-label="Bahagian">{tabs}</nav>',
@@ -1594,7 +1651,7 @@ body = f"""
   </div>
   <p class="muted">Bahasa Melayu · <a href="/zh/" hreflang="zh-Hans" lang="zh-Hans">中文：SPM 预考卷</a> · <a href="/en/" hreflang="en" lang="en">English: SPM trial papers</a></p>
 </section>
-{ad("top")}
+{jan_home()}{ad("top")}
 <section class="sec" id="negeri"><h2>Trial SPM {trial_years[0]} ikut negeri</h2><nav class="tabs wrapw">{''.join(f'<a href="/soalan-percubaan-spm-{trial_years[0]}/{sl}/">{E(st)} <em>{n}</em></a>' for st, sl, n in STATE_PAGES[trial_years[0]])}{NO_PAGE.get(trial_years[0], '')}</nav></section>
 <!--promo-->
 <section id="subjek" class="sec"><h2>Pilih subjek</h2>{''.join(cards)}</section>
